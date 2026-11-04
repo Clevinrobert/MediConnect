@@ -95,6 +95,11 @@ USE_SQLITE_FALLBACK = os.getenv("USE_SQLITE_FALLBACK", "False").strip().lower() 
 
 # Determine active database configuration
 if USE_SQLITE_FALLBACK:
+    if not DEBUG:
+        raise RuntimeError(
+            "CRITICAL PRODUCTION ERROR: SQLite fallback is strictly prohibited when DJANGO_DEBUG=False. "
+            "MediConnect requires a live MySQL 8 (InnoDB) instance in production environments."
+        )
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",

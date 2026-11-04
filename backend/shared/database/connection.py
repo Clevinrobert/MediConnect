@@ -35,6 +35,10 @@ def get_db_config() -> Dict[str, Any]:
 
 def is_sqlite_fallback_enabled() -> bool:
     """Checks if developer explicitly configured local sqlite fallback for offline mode."""
+    debug_mode = os.getenv("DJANGO_DEBUG", "True").strip().lower() in ("true", "1", "yes")
+    if not debug_mode:
+        # Strictly disallowed in production
+        return False
     val = os.getenv("USE_SQLITE_FALLBACK", "False").strip().lower()
     return val in ("true", "1", "yes")
 
