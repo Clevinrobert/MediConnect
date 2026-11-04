@@ -157,6 +157,7 @@ def test_django_portal_views_and_access_controls():
     assert "/login/?next=/admin/dashboard/" in admin_dash_resp["Location"]
 
     # Authenticated patient user access
+    User.objects.filter(username="verified_patient").delete()
     patient_user = User.objects.create_user(
         username="verified_patient",
         email="patient_view@mediconnect.org",
@@ -165,15 +166,18 @@ def test_django_portal_views_and_access_controls():
     patient_role = Role.objects.get(role_name="PATIENT")
     UserRole.objects.create(user=patient_user, role=patient_role)
 
-    client.force_login(patient_user)
+    try:
+        client.force_login(patient_user)
 
-    # Allowed: Patient Portal
-    p_resp = client.get("/patient/dashboard/")
-    assert p_resp.status_code == 200
-    assert b"Patient Portal Dashboard" in p_resp.content
+        # Allowed: Patient Portal
+        p_resp = client.get("/patient/dashboard/")
+        assert p_resp.status_code == 200
+        assert b"Patient Portal Dashboard" in p_resp.content
 
-    # Denied: Patient accessing Doctor Portal is redirected
-    denied_resp = client.get("/doctor/dashboard/")
-    assert denied_resp.status_code == 302
-    assert denied_resp["Location"] == "/patient/dashboard/"
+        # Denied: Patient accessing Doctor Portal is redirected
+        denied_resp = client.get("/doctor/dashboard/")
+        assert denied_resp.status_code == 302
+        assert denied_resp["Location"] == "/patient/dashboard/"
+    finally:
+        User.objects.filter(username="verified_patient").delete()
 
