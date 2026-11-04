@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Hospital Administration | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Hospital Administrator Portal</h1>
+            <p class="card-subtitle">Administrator: {{ user.username }} &bull; MediConnect Central Operations</p>
+        </div>
+        <div>
+            <span class="role-badge badge-admin">System Administrator</span>
+        </div>
+    </div>
+
+    <!-- Foundation Notice -->
+    <div class="dev-banner">
+        <h4>
+            <span>⚙️</span> System Infrastructure & Schema Management
+        </h4>
+        <p>
+            <strong>Foundation Phase Verified:</strong> The Django authoritative migration manager and user identity repository are synchronized. The database owns the primary tables (<code>users</code>, <code>roles</code>, <code>user_roles</code>) and handles administrative operations.
+        </p>
+    </div>
+
+    <!-- Feature Placeholders -->
+    <div class="dashboard-grid">
+        <div class="stat-card">
+            <div class="stat-icon">🏥</div>
+            <div>
+                <div class="stat-val">1</div>
+                <div class="stat-label">Hospital Departments</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">🛡️</div>
+            <div>
+                <div class="stat-val">4</div>
+                <div class="stat-label">System Roles Configured</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">⚡</div>
+            <div>
+                <div class="stat-val">Online</div>
+                <div class="stat-label">FastAPI REST Status</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Direct Management Links -->
+    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Administrative Operations</h3>
+        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1rem;">
+            Quick links to access Django Administration and API infrastructure documentation:
+        </p>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <a href="/django-admin/" class="btn btn-primary" target="_blank">Open Django Administration</a>
+            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">FastAPI Swagger UI</a>
+            <a href="http://127.0.0.1:8000/api/v1/health/ready" target="_blank" class="btn btn-outline">Database Readiness Probe</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

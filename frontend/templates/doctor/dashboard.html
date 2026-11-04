@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Doctor Portal | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Doctor Consultation Dashboard</h1>
+            <p class="card-subtitle">Welcome, Dr. {{ user.username }} ({{ user.email }})</p>
+        </div>
+        <div>
+            <span class="role-badge badge-doctor">Medical Doctor</span>
+        </div>
+    </div>
+
+    <!-- Foundation Notice -->
+    <div class="dev-banner">
+        <h4>
+            <span>🩺</span> Agile Development Module: Doctor Portal & Clinical Consultations
+        </h4>
+        <p>
+            <strong>Foundation Phase Verified:</strong> Doctor role authorization and template routing are functioning correctly. In the upcoming sprints, Developer 3 will implement slot scheduling, electronic health record (EHR) notes, and prescription issuance.
+        </p>
+    </div>
+
+    <!-- Feature Placeholders -->
+    <div class="dashboard-grid">
+        <div class="stat-card">
+            <div class="stat-icon">🕒</div>
+            <div>
+                <div class="stat-val">0</div>
+                <div class="stat-label">Today's Consultations</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">👥</div>
+            <div>
+                <div class="stat-val">0</div>
+                <div class="stat-label">Assigned Patients</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">📋</div>
+            <div>
+                <div class="stat-val">0</div>
+                <div class="stat-label">Pending Clinical Notes</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Working Controls -->
+    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Clinical Workflow Foundation</h3>
+        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1rem;">
+            Role verification confirmed. This doctor account possesses DOCTOR permissions on the shared MySQL database.
+        </p>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <button class="btn btn-primary" disabled style="opacity: 0.6; cursor: not-allowed;">Configure Working Hours (Feature Coming Soon)</button>
+            <button class="btn btn-outline" disabled style="opacity: 0.6; cursor: not-allowed;">Start Video Consultation (Feature Coming Soon)</button>
+            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">Review API Contract</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

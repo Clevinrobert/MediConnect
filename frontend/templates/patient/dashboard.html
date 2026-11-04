@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Portal | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Patient Portal Dashboard</h1>
+            <p class="card-subtitle">Welcome, {{ user.username }} ({{ user.email }})</p>
+        </div>
+        <div>
+            <span class="role-badge badge-patient">Active Patient</span>
+        </div>
+    </div>
+
+    <!-- Foundation Notice -->
+    <div class="dev-banner">
+        <h4>
+            <span>🏥</span> Agile Development Module: Patient Portal & Telehealth
+        </h4>
+        <p>
+            <strong>Foundation Phase Verified:</strong> Frontend template rendering, session authentication, and role authorization checks are operating normally. The booking engine, telehealth video rooms, and prescription downloads will be plugged into this dashboard in the upcoming sprints.
+        </p>
+    </div>
+
+    <!-- Feature Placeholders -->
+    <div class="dashboard-grid">
+        <div class="stat-card">
+            <div class="stat-icon">📅</div>
+            <div>
+                <div class="stat-val">0</div>
+                <div class="stat-label">Upcoming Appointments</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">💊</div>
+            <div>
+                <div class="stat-val">0</div>
+                <div class="stat-label">Active Prescriptions</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon">🩺</div>
+            <div>
+                <div class="stat-val">Active</div>
+                <div class="stat-label">Telehealth Readiness</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Next Actions -->
+    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Quick Actions Foundation</h3>
+        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1rem;">
+            When Feature Modules are integrated by Developer 1 and Developer 2:
+        </p>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <button class="btn btn-primary" disabled style="opacity: 0.6; cursor: not-allowed;">+ Book New Appointment (Feature Coming Soon)</button>
+            <button class="btn btn-outline" disabled style="opacity: 0.6; cursor: not-allowed;">View Medical Records (Feature Coming Soon)</button>
+            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">Explore OpenAPI / Swagger Contract</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

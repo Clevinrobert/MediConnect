@@ -1,0 +1,147 @@
+"""
+Accounts Views
+Authentication controllers for login, registration, and logout workflows.
+"""
+
+from django.shortcuts import render, redirect
+from django.contrib.auth import authenticate, login, logout
+from django.contrib import messages
+from django.views.decorators.http import require_http_methods
+from .models import User, Role, UserRole
+from shared.utils.validators import (
+    validate_email_format,
+    validate_username_format,
+    validate_password_strength,
+    validate_phone_format
+)
+from shared.permissions.rbac import get_role_redirect_url
+
+
+@require_http_methods(["GET", "POST"])
+def login_view(request):
+    """Handles user authentication and role-based redirect."""
+    if request.user.is_authenticated:
+        return redirect(get_role_redirect_url(request.user.role_names))
+
+    if request.method == "POST":
+        username_or_email = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+
+        if not username_or_email or not password:
+            messages.error(request, "Please provide both username/email and password.")
+            return render(request, "auth/login.html", {"username": username_or_email})
+
+        # Try username or email resolution
+        user = None
+        if "@" in username_or_email:
+            try:
+                candidate = User.objects.get(email=username_or_email)
+                user = authenticate(request, username=candidate.username, password=password)
+            except User.DoesNotExist:
+                user = None
+        else:
+            user = authenticate(request, username=username_or_email, password=password)
+
+        if user is not None:
+            if not user.is_active:
+                messages.error(request, "This account is inactive. Please contact the administrator.")
+                return render(request, "auth/login.html", {"username": username_or_email})
+
+            login(request, user)
+            messages.success(request, f"Welcome back, {user.username}!")
+            
+            # Check redirect url
+            next_url = request.GET.get("next")
+            if next_url:
+                return redirect(next_url)
+            return redirect(get_role_redirect_url(user.role_names))
+        else:
+            messages.error(request, "Invalid username/email or password.")
+            return render(request, "auth/login.html", {"username": username_or_email})
+
+    return render(request, "auth/login.html")
+
+
+@require_http_methods(["GET", "POST"])
+def register_view(request):
+    """Handles patient registration and initial role assignment."""
+    if request.user.is_authenticated:
+        return redirect(get_role_redirect_url(request.user.role_names))
+
+    if request.method == "POST":
+        username = request.POST.get("username", "").strip()
+        email = request.POST.get("email", "").strip()
+        phone = request.POST.get("phone", "").strip()
+        password = request.POST.get("password", "")
+        confirm_password = request.POST.get("confirm_password", "")
+
+        context = {
+            "username": username,
+            "email": email,
+            "phone": phone
+        }
+
+        # Form validations
+        if password != confirm_password:
+            messages.error(request, "Passwords do not match.")
+            return render(request, "auth/register.html", context)
+
+        valid_u, u_err = validate_username_format(username)
+        if not valid_u:
+            messages.error(request, u_err)
+            return render(request, "auth/register.html", context)
+
+        valid_e, e_err = validate_email_format(email)
+        if not valid_e:
+            messages.error(request, e_err)
+            return render(request, "auth/register.html", context)
+
+        valid_p, p_err = validate_password_strength(password)
+        if not valid_p:
+            messages.error(request, p_err)
+            return render(request, "auth/register.html", context)
+
+        valid_ph, ph_err = validate_phone_format(phone)
+        if not valid_ph:
+            messages.error(request, ph_err)
+            return render(request, "auth/register.html", context)
+
+        # Uniqueness checks
+        if User.objects.filter(username=username).exists():
+            messages.error(request, "This username is already taken.")
+            return render(request, "auth/register.html", context)
+
+        if User.objects.filter(email=email).exists():
+            messages.error(request, "An account with this email already exists.")
+            return render(request, "auth/register.html", context)
+
+        # Create user
+        user = User.objects.create_user(
+            username=username,
+            email=email,
+            password=password,
+            phone=phone if phone else None,
+            is_active=True,
+            is_verified=False
+        )
+
+        # Assign default PATIENT role
+        patient_role, _ = Role.objects.get_or_create(
+            role_name="PATIENT",
+            defaults={"description": "Hospital patient seeking appointments and telehealth consultations"}
+        )
+        UserRole.objects.create(user=user, role=patient_role)
+
+        # Authenticate and login
+        login(request, user)
+        messages.success(request, "Registration successful! Welcome to MediConnect.")
+        return redirect("/patient/dashboard/")
+
+    return render(request, "auth/register.html")
+
+
+def logout_view(request):
+    """Logs out the active session and redirects to login."""
+    logout(request)
+    messages.info(request, "You have been logged out.")
+    return redirect("/login/")
