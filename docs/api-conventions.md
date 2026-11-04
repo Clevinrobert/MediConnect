@@ -97,3 +97,4 @@ Authorization: Bearer <signed-token>
 ```
 
 When unauthenticated or expired, endpoints return `HTTP 401 Unauthorized` with `WWW-Authenticate: Bearer`.
+

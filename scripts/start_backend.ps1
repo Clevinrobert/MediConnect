@@ -20,3 +20,4 @@ Write-Host "==========================================================" -Foregro
 
 Set-Location (Join-Path $ProjectRoot "backend\fastapi_app")
 & $VenvUvicorn main:app --host 127.0.0.1 --port 8000 --reload
+

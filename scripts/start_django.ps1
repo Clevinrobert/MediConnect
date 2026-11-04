@@ -21,3 +21,4 @@ Write-Host "==========================================================" -Foregro
 
 Set-Location (Join-Path $ProjectRoot "backend\django_app")
 & $VenvPython "$ManagePy" runserver 127.0.0.1:8080
+

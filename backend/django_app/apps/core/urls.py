@@ -18,3 +18,4 @@ urlpatterns = [
     path("doctor/dashboard/", doctor_dashboard_view, name="doctor_dashboard"),
     path("admin/dashboard/", admin_dashboard_view, name="admin_dashboard"),
 ]
+

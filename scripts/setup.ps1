@@ -103,3 +103,4 @@ Write-Host "   Access Swagger UI at: http://127.0.0.1:8000/docs`n" -ForegroundCo
 
 Write-Host "3. Run Automated Tests:" -ForegroundColor Cyan
 Write-Host "   .\venv\Scripts\pytest -v" -ForegroundColor White
+

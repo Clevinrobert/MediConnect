@@ -58,3 +58,4 @@ class ApiResponseEnvelope(BaseModel, Generic[T]):
     data: Optional[T] = None
     error: Optional[Dict[str, Any]] = None
     meta: Optional[Dict[str, Any]] = None
+

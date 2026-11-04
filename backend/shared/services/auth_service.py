@@ -5,6 +5,7 @@ and credential checks used across Django and FastAPI.
 """
 
 import os
+import secrets
 import hmac
 import hashlib
 import base64
@@ -111,3 +112,4 @@ class AuthService:
             return False, None, "Authentication token has expired."
 
         return True, payload_data, None
+

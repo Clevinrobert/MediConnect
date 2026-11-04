@@ -66,3 +66,4 @@ def get_role_redirect_url(user_roles: Union[str, Iterable[Union[str, RoleEnum]]]
     if RoleEnum.RECEPTIONIST.value in u_roles:
         return "/admin/dashboard/"
     return "/login/"
+

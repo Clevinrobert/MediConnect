@@ -91,3 +91,4 @@ git push origin feature/patient-portal
 2. **Isolation Guarantee**: Do not modify another developer's app directory without prior cross-team coordination.
 3. **No Direct Commits**: Branch protection rules should be enforced on `main` and `develop`.
 4. **Documentation**: Update respective README files (`frontend/README.md`, `backend/fastapi_app/README.md`, `database/README.md`) whenever adding new endpoints, templates, or environment variables.
+

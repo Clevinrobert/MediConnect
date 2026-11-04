@@ -45,3 +45,4 @@ def format_error_response(message: str, code: str = "BAD_REQUEST", details: Any 
         },
         "meta": {}
     }
+

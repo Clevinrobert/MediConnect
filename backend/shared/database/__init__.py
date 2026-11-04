@@ -17,3 +17,4 @@ __all__ = [
     "INITIAL_ROLES",
     "CREATE_DATABASE_SQL"
 ]
+

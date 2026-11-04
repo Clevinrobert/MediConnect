@@ -44,3 +44,4 @@ class UserRoleAdmin(admin.ModelAdmin):
     search_fields = ("user__username", "user__email", "role__role_name")
     ordering = ("-assigned_at",)
     readonly_fields = ("assigned_at",)
+

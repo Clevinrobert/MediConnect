@@ -76,3 +76,4 @@ def admin_dashboard_view(request):
         "roles": request.user.role_names,
     }
     return render(request, "admin/dashboard.html", context)
+

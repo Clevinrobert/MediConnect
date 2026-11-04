@@ -38,3 +38,4 @@ From the project root with the virtual environment activated:
 ## Data Safety Guarantee
 
 All database integration tests execute inside an isolated Django atomic transaction block (`transaction.atomic()`) with `transaction.set_rollback(True)`, ensuring zero test artifacts are permanently persisted into your development or production database.
+

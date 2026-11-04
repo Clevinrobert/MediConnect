@@ -9,3 +9,4 @@ from django.db import models
 
 # Foundation placeholder: Core application models will be introduced during
 # feature development iterations by assigned developers.
+

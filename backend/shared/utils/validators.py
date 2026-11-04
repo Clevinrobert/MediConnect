@@ -65,3 +65,4 @@ def validate_phone_format(phone: Optional[str]) -> Tuple[bool, Optional[str]]:
     if not PHONE_REGEX.match(cleaned):
         return False, "Invalid phone number format."
     return True, None
+

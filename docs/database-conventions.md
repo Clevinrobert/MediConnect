@@ -74,3 +74,4 @@ mysqldump -u root -p --single-transaction --quick --routines --triggers mediconn
 # Restore from backup
 mysql -u root -p mediconnect < mediconnect_backup.sql
 ```
+

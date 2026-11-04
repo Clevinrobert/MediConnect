@@ -48,3 +48,4 @@ async def test_openapi_schema_generated():
         assert "/api/v1/health" in paths
         assert "/api/v1/health/ready" in paths
         assert "/api/v1/auth/me" in paths
+

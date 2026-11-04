@@ -105,3 +105,4 @@ Both Django and FastAPI depend on this shared layer:
 4. `database/connection.py`: MySQL connection manager, health check ping, and configuration loader.
 5. `utils/responses.py`: Standardized success and error envelope models.
 6. `utils/validators.py`: Common validation logic for email addresses, usernames, passwords, and phone numbers.
+

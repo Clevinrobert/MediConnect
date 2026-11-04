@@ -56,3 +56,4 @@ All frontend pages must extend `base.html`:
 </div>
 {% endblock %}
 ```
+

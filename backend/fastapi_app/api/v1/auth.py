@@ -21,6 +21,12 @@ async def get_my_profile(current_user: dict = Depends(get_current_user)):
     user_id = current_user.get("id")
     profile = UserService.get_user_by_id(user_id)
     if profile:
+        if not profile.get("is_active", True):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User account is inactive or deactivated.",
+                headers={"WWW-Authenticate": "Bearer"}
+            )
         return UserProfileResponse(
             id=profile["id"],
             username=profile["username"],

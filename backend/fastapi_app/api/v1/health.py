@@ -50,3 +50,4 @@ async def readiness_check(response: Response):
         timestamp=datetime.now(timezone.utc).isoformat(),
         database=db_status
     )
+

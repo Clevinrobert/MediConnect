@@ -37,3 +37,4 @@ The FastAPI service delivers the high-performance, asynchronous REST API layer f
 cd backend\fastapi_app
 uvicorn main:app --host 127.0.0.1 --port 8000 --reload
 ```
+

@@ -21,3 +21,4 @@ __all__ = [
     "validate_password_strength",
     "validate_phone_format"
 ]
+

@@ -91,3 +91,4 @@ def check_db_connection() -> Tuple[bool, str, Dict[str, Any]]:
             meta["engine"] = "SQLite (Local Dev Mode Enabled)"
             return True, f"MySQL not currently reachable ({err_msg}). Local dev fallback active.", meta
         return False, f"MySQL connection failed: {err_msg}", meta
+
