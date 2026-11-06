@@ -108,7 +108,15 @@ def test_rbac_matrix_permissions():
     # Role redirection mappings
     assert get_role_redirect_url([RoleEnum.PATIENT.value]) == "/patient/dashboard/"
     assert get_role_redirect_url([RoleEnum.DOCTOR.value]) == "/doctor/dashboard/"
+    assert get_role_redirect_url([RoleEnum.RECEPTIONIST.value]) == "/receptionist/dashboard/"
     assert get_role_redirect_url([RoleEnum.ADMIN.value]) == "/admin/dashboard/"
+
+    # Clinical privacy boundaries
+    from backend.shared.permissions.rbac import can_access_clinical_data
+    assert can_access_clinical_data(["ADMIN"], is_assigned_doctor=False, is_patient_owner=False) is False
+    assert can_access_clinical_data(["RECEPTIONIST"], is_assigned_doctor=False, is_patient_owner=False) is False
+    assert can_access_clinical_data(["DOCTOR"], is_assigned_doctor=True, is_patient_owner=False) is True
+    assert can_access_clinical_data(["PATIENT"], is_assigned_doctor=False, is_patient_owner=True) is True
 
 
 def test_shared_validators():
@@ -156,8 +164,12 @@ def test_django_portal_views_and_access_controls():
     assert admin_dash_resp.status_code == 302
     assert "/login/?next=/admin/dashboard/" in admin_dash_resp["Location"]
 
+    receptionist_dash_resp = client.get("/receptionist/dashboard/")
+    assert receptionist_dash_resp.status_code == 302
+    assert "/login/?next=/receptionist/dashboard/" in receptionist_dash_resp["Location"]
+
     # Authenticated patient user access
-    User.objects.filter(username="verified_patient").delete()
+    User.objects.filter(username__in=["verified_patient", "verified_rec"]).delete()
     patient_user = User.objects.create_user(
         username="verified_patient",
         email="patient_view@mediconnect.org",
@@ -166,7 +178,17 @@ def test_django_portal_views_and_access_controls():
     patient_role = Role.objects.get(role_name="PATIENT")
     UserRole.objects.create(user=patient_user, role=patient_role)
 
+    # Authenticated receptionist user access
+    receptionist_user = User.objects.create_user(
+        username="verified_rec",
+        email="rec_view@mediconnect.org",
+        password="RecPass123!"
+    )
+    rec_role = Role.objects.get(role_name="RECEPTIONIST")
+    UserRole.objects.create(user=receptionist_user, role=rec_role)
+
     try:
+        # Patient session tests
         client.force_login(patient_user)
 
         # Allowed: Patient Portal
@@ -175,9 +197,32 @@ def test_django_portal_views_and_access_controls():
         assert b"Patient Portal Dashboard" in p_resp.content
 
         # Denied: Patient accessing Doctor Portal is redirected
-        denied_resp = client.get("/doctor/dashboard/")
-        assert denied_resp.status_code == 302
-        assert denied_resp["Location"] == "/patient/dashboard/"
+        denied_doc = client.get("/doctor/dashboard/")
+        assert denied_doc.status_code == 302
+        assert denied_doc["Location"] == "/patient/dashboard/"
+
+        # Denied: Patient accessing Receptionist Portal is redirected
+        denied_rec = client.get("/receptionist/dashboard/")
+        assert denied_rec.status_code == 302
+        assert denied_rec["Location"] == "/patient/dashboard/"
+
+        # Receptionist session tests
+        client.force_login(receptionist_user)
+
+        # Allowed: Receptionist Portal
+        r_resp = client.get("/receptionist/dashboard/")
+        assert r_resp.status_code == 200
+        assert b"Front-Desk &amp; Receptionist Portal" in r_resp.content or b"Front-Desk & Receptionist Portal" in r_resp.content
+
+        # Denied: Receptionist accessing Doctor Portal is redirected
+        denied_rec_doc = client.get("/doctor/dashboard/")
+        assert denied_rec_doc.status_code == 302
+        assert denied_rec_doc["Location"] == "/receptionist/dashboard/"
+
+        # Denied: Receptionist accessing Admin Portal is redirected
+        denied_rec_adm = client.get("/admin/dashboard/")
+        assert denied_rec_adm.status_code == 302
+        assert denied_rec_adm["Location"] == "/receptionist/dashboard/"
     finally:
-        User.objects.filter(username="verified_patient").delete()
+        User.objects.filter(username__in=["verified_patient", "verified_rec"]).delete()
 

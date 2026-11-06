@@ -34,14 +34,17 @@ def normalize_roles(roles: Union[str, Iterable[Union[str, RoleEnum]]]) -> set[st
 
 
 def has_role(user_roles: Union[str, Iterable[Union[str, RoleEnum]]],
-             allowed_roles: Union[str, Iterable[Union[str, RoleEnum]]]) -> bool:
+             allowed_roles: Union[str, Iterable[Union[str, RoleEnum]]],
+             allow_admin: bool = True) -> bool:
     """
     Checks if the user has any of the allowed roles.
-    Admins automatically satisfy all role checks.
+    Admins satisfy general administrative checks, but clinical privacy boundaries
+    require explicit role matching when allow_admin=False.
     """
     u_roles = normalize_roles(user_roles)
-    # Admin has universal role access
-    if RoleEnum.ADMIN.value in u_roles:
+    
+    # Admin has access to administrative and operational features
+    if allow_admin and RoleEnum.ADMIN.value in u_roles:
         return True
 
     a_roles = normalize_roles(allowed_roles)
@@ -49,9 +52,24 @@ def has_role(user_roles: Union[str, Iterable[Union[str, RoleEnum]]],
 
 
 def require_role(user_roles: Union[str, Iterable[Union[str, RoleEnum]]],
-                 allowed_roles: Union[str, Iterable[Union[str, RoleEnum]]]) -> bool:
+                 allowed_roles: Union[str, Iterable[Union[str, RoleEnum]]],
+                 allow_admin: bool = True) -> bool:
     """Strict check: returns True if allowed, False otherwise."""
-    return has_role(user_roles, allowed_roles)
+    return has_role(user_roles, allowed_roles, allow_admin=allow_admin)
+
+
+def can_access_clinical_data(user_roles: Union[str, Iterable[Union[str, RoleEnum]]],
+                             is_assigned_doctor: bool = False,
+                             is_patient_owner: bool = False) -> bool:
+    """
+    Clinical Privacy Invariant (BRD Requirement):
+    Administrators and Receptionists must NOT receive unrestricted access to
+    confidential consultation notes, diagnoses, or clinical records.
+    Only the assigned Doctor or the Patient themselves can access.
+    """
+    if is_patient_owner or is_assigned_doctor:
+        return True
+    return False
 
 
 def get_role_redirect_url(user_roles: Union[str, Iterable[Union[str, RoleEnum]]]) -> str:
@@ -61,9 +79,9 @@ def get_role_redirect_url(user_roles: Union[str, Iterable[Union[str, RoleEnum]]]
         return "/admin/dashboard/"
     if RoleEnum.DOCTOR.value in u_roles:
         return "/doctor/dashboard/"
+    if RoleEnum.RECEPTIONIST.value in u_roles:
+        return "/receptionist/dashboard/"
     if RoleEnum.PATIENT.value in u_roles:
         return "/patient/dashboard/"
-    if RoleEnum.RECEPTIONIST.value in u_roles:
-        return "/admin/dashboard/"
     return "/login/"
 

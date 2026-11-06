@@ -77,3 +77,15 @@ def admin_dashboard_view(request):
     }
     return render(request, "admin/dashboard.html", context)
 
+
+@login_required
+@role_required(RoleEnum.RECEPTIONIST.value)
+def receptionist_dashboard_view(request):
+    """Placeholder dashboard for Hospital Receptionists."""
+    context = {
+        "title": "Receptionist Portal",
+        "user": request.user,
+        "roles": request.user.role_names,
+    }
+    return render(request, "receptionist/dashboard.html", context)
+

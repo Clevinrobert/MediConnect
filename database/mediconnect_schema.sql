@@ -1,4 +1,4 @@
--- ========================================================
+ -- ========================================================
 -- MediConnect MySQL 8 Schema DDL
 -- Authoritative Schema Definition (Mirrors Django Migration 0001_initial)
 -- Use for direct inspection or bootstrapping in MySQL Workbench / CLI
@@ -60,3 +60,4 @@ VALUES
   ('ADMIN', 'Hospital system administrator with global operational authority'),
   ('RECEPTIONIST', 'Front-desk personnel handling patient check-in and basic scheduling')
 ON DUPLICATE KEY UPDATE `description`=VALUES(`description`);
+

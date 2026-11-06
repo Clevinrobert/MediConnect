@@ -37,6 +37,9 @@
                     {% if "DOCTOR" in user.role_names %}
                         <li><a href="/doctor/dashboard/" class="nav-link">Doctor Portal</a></li>
                     {% endif %}
+                    {% if "RECEPTIONIST" in user.role_names %}
+                        <li><a href="/receptionist/dashboard/" class="nav-link">Receptionist Portal</a></li>
+                    {% endif %}
                     {% if user.is_staff or "ADMIN" in user.role_names %}
                         <li><a href="/admin/dashboard/" class="nav-link">Hospital Admin</a></li>
                         <li><a href="/django-admin/" class="nav-link" target="_blank">Django Admin</a></li>

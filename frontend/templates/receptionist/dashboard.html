@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Receptionist Portal | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Front-Desk & Receptionist Portal</h1>
+            <p class="card-subtitle">Hospital Operations: {{ user.username }} &bull; MediConnect Patient Intake</p>
+        </div>
+        <div>
+            <span class="role-badge badge-receptionist">Hospital Receptionist</span>
+        </div>
+    </div>
+
+    <!-- Clinical Boundary Alert (BRD Privacy Enforcement) -->
+    <div class="dev-banner" style="background: #faf5ff; border-color: #a855f7;">
+        <h4 style="color: #7e22ce;">
+            <span>🛡️</span> Role Privacy Boundary Enforced (BRD Compliance)
+        </h4>
+        <p style="color: #4c1d95;">
+            <strong>Receptionist Authorization:</strong> You are authorized to manage patient registrations, doctor availability lookups, walk-in scheduling, and patient check-ins. In accordance with patient privacy regulations, receptionists have <strong>zero access</strong> to private clinical consultation notes, diagnoses, or prescriptions.
+        </p>
+    </div>
+
+    <!-- Operational Metrics -->
+    <div class="dashboard-grid">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #f3e8ff; color: #7e22ce;">👥</div>
+            <div>
+                <div class="stat-val">0</div>
+                <div class="stat-label">Today's Check-ins</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
+            <div>
+                <div class="stat-val">0</div>
+                <div class="stat-label">Scheduled Today</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #dcfce7; color: #15803d;">🩺</div>
+            <div>
+                <div class="stat-val">Active</div>
+                <div class="stat-label">Clinic Queue Status</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Operations -->
+    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Front-Desk Operations</h3>
+        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1rem;">
+            Front-desk intake workflows (Phase 4 integration):
+        </p>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <a href="/register/" class="btn btn-primary">+ Register New Walk-in Patient</a>
+            <button class="btn btn-outline" disabled style="opacity: 0.6; cursor: not-allowed;">Book Appointment on Behalf of Patient</button>
+            <button class="btn btn-outline" disabled style="opacity: 0.6; cursor: not-allowed;">Check-in Patient Queue</button>
+            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">API Documentation</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
