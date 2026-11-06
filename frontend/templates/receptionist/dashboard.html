@@ -7,27 +7,23 @@
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
         <div>
             <h1 class="card-title">Front-Desk & Receptionist Portal</h1>
-            <p class="card-subtitle">Hospital Operations: {{ user.username }} &bull; MediConnect Patient Intake</p>
+            <p class="card-subtitle">Welcome, {{ user.username }} &bull; Staff ID: {{ profile.staff_id }}</p>
         </div>
-        <div>
-            <span class="role-badge badge-receptionist">Hospital Receptionist</span>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <a href="/receptionist/profile/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Staff Profile</a>
+            <span class="role-badge badge-receptionist">Front-Desk Staff</span>
         </div>
     </div>
 
-    <!-- Clinical Boundary Alert (BRD Privacy Enforcement) -->
-    <div class="dev-banner" style="background: #faf5ff; border-color: #a855f7;">
-        <h4 style="color: #7e22ce;">
-            <span>🛡️</span> Role Privacy Boundary Enforced (BRD Compliance)
-        </h4>
-        <p style="color: #4c1d95;">
-            <strong>Receptionist Authorization:</strong> You are authorized to manage patient registrations, doctor availability lookups, walk-in scheduling, and patient check-ins. In accordance with patient privacy regulations, receptionists have <strong>zero access</strong> to private clinical consultation notes, diagnoses, or prescriptions.
-        </p>
+    <!-- Privacy Boundary Alert -->
+    <div class="alert alert-info" style="font-size: 0.9rem; margin-bottom: 2rem;">
+        <span><strong>Operational Privacy Rule:</strong> Receptionists are authorized for scheduling, patient intake check-ins, and walk-in triage. Access to clinical consultation notes and electronic prescription details is restricted by MediConnect RBAC.</span>
     </div>
 
-    <!-- Operational Metrics -->
+    <!-- Operations Metrics -->
     <div class="dashboard-grid">
         <div class="stat-card">
-            <div class="stat-icon" style="background: #f3e8ff; color: #7e22ce;">👥</div>
+            <div class="stat-icon">🕒</div>
             <div>
                 <div class="stat-val">0</div>
                 <div class="stat-label">Today's Check-ins</div>
@@ -35,33 +31,32 @@
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
+            <div class="stat-icon">🚶</div>
             <div>
                 <div class="stat-val">0</div>
-                <div class="stat-label">Scheduled Today</div>
+                <div class="stat-label">Pending Walk-ins</div>
             </div>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon" style="background: #dcfce7; color: #15803d;">🩺</div>
+            <div class="stat-icon">🏢</div>
             <div>
-                <div class="stat-val">Active</div>
-                <div class="stat-label">Clinic Queue Status</div>
+                <div class="stat-val">{{ profile.desk_location|default:"Main Desk" }}</div>
+                <div class="stat-label">Station Location</div>
             </div>
         </div>
     </div>
 
-    <!-- Quick Operations -->
+    <!-- Quick Actions -->
     <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
         <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Front-Desk Operations</h3>
-        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1rem;">
-            Front-desk intake workflows (Phase 4 integration):
+        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1.25rem;">
+            Quick actions for patient assistance, doctor lookups, and desk preferences:
         </p>
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-            <a href="/register/" class="btn btn-primary">+ Register New Walk-in Patient</a>
-            <button class="btn btn-outline" disabled style="opacity: 0.6; cursor: not-allowed;">Book Appointment on Behalf of Patient</button>
-            <button class="btn btn-outline" disabled style="opacity: 0.6; cursor: not-allowed;">Check-in Patient Queue</button>
-            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">API Documentation</a>
+            <a href="/doctors/" class="btn btn-primary">Lookup Doctors & On-Duty Staff</a>
+            <a href="/receptionist/profile/" class="btn btn-outline">Update Station & Shift Details</a>
+            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">FastAPI REST Docs</a>
         </div>
     </div>
 </div>

@@ -7,24 +7,40 @@
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
         <div>
             <h1 class="card-title">Doctor Consultation Dashboard</h1>
-            <p class="card-subtitle">Welcome, Dr. {{ user.username }} ({{ user.email }})</p>
+            <p class="card-subtitle">Welcome, Dr. {{ user.username }} &bull; {{ profile.department_name }}</p>
         </div>
-        <div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <a href="/doctor/profile/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Edit Doctor Profile</a>
             <span class="role-badge badge-doctor">Medical Doctor</span>
         </div>
     </div>
 
-    <!-- Foundation Notice -->
-    <div class="dev-banner">
-        <h4>
-            <span>🩺</span> Agile Development Module: Doctor Portal & Clinical Consultations
-        </h4>
-        <p>
-            <strong>Foundation Phase Verified:</strong> Doctor role authorization and template routing are functioning correctly. In the upcoming sprints, Developer 3 will implement slot scheduling, electronic health record (EHR) notes, and prescription issuance.
-        </p>
+    <!-- Doctor Credential Summary -->
+    <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem; margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <h3 style="font-size: 1.05rem; color: var(--secondary); margin-bottom: 0.25rem;">
+                    Dr. {{ user.username }} &bull; {{ profile.qualifications|default:"Physician" }}
+                </h3>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
+                    License: <strong>{{ profile.license_number }}</strong> &bull; Experience: <strong>{{ profile.years_of_experience }} yrs</strong> &bull; Consultation Fee: <strong>${{ profile.consultation_fee|floatformat:2 }}</strong>
+                </p>
+            </div>
+            <div>
+                {% if profile.is_available_for_telehealth %}
+                    <span style="background: #e0f2fe; color: #0284c7; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600;">
+                        📹 Telehealth Enabled
+                    </span>
+                {% else %}
+                    <span style="background: #fef2f2; color: #dc2626; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600;">
+                        In-Person Only
+                    </span>
+                {% endif %}
+            </div>
+        </div>
     </div>
 
-    <!-- Feature Placeholders -->
+    <!-- Metrics Grid -->
     <div class="dashboard-grid">
         <div class="stat-card">
             <div class="stat-icon">🕒</div>
@@ -51,18 +67,17 @@
         </div>
     </div>
 
-    <!-- Working Controls -->
+    <!-- Quick Actions -->
     <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
-        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Clinical Workflow Foundation</h3>
-        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1rem;">
-            Role verification confirmed. This doctor account possesses DOCTOR permissions on the shared MySQL database.
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Clinical Operations</h3>
+        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1.25rem;">
+            Manage clinical credentials, explore hospital directory, and prepare for scheduled appointments:
         </p>
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-            <button class="btn btn-primary" disabled style="opacity: 0.6; cursor: not-allowed;">Configure Working Hours (Feature Coming Soon)</button>
-            <button class="btn btn-outline" disabled style="opacity: 0.6; cursor: not-allowed;">Start Video Consultation (Feature Coming Soon)</button>
-            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">Review API Contract</a>
+            <a href="/doctor/profile/" class="btn btn-primary">Edit Clinical Profile & Fees</a>
+            <a href="/doctors/" class="btn btn-outline">View Hospital Doctor Directory</a>
+            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">Swagger API Docs</a>
         </div>
     </div>
 </div>
 {% endblock %}
-

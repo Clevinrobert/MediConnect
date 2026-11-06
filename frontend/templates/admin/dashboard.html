@@ -9,60 +9,51 @@
             <h1 class="card-title">Hospital Administrator Portal</h1>
             <p class="card-subtitle">Administrator: {{ user.username }} &bull; MediConnect Central Operations</p>
         </div>
-        <div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <a href="/admin/departments/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Manage Departments</a>
             <span class="role-badge badge-admin">System Administrator</span>
         </div>
     </div>
 
-    <!-- Foundation Notice -->
-    <div class="dev-banner">
-        <h4>
-            <span>⚙️</span> System Infrastructure & Schema Management
-        </h4>
-        <p>
-            <strong>Foundation Phase Verified:</strong> The Django authoritative migration manager and user identity repository are synchronized. The database owns the primary tables (<code>users</code>, <code>roles</code>, <code>user_roles</code>) and handles administrative operations.
-        </p>
-    </div>
-
-    <!-- Feature Placeholders -->
+    <!-- Live Metrics Grid -->
     <div class="dashboard-grid">
         <div class="stat-card">
             <div class="stat-icon">🏥</div>
             <div>
-                <div class="stat-val">1</div>
-                <div class="stat-label">Hospital Departments</div>
+                <div class="stat-val">{{ departments_count }}</div>
+                <div class="stat-label">Active Departments</div>
             </div>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon">🛡️</div>
+            <div class="stat-icon">🩺</div>
             <div>
-                <div class="stat-val">4</div>
-                <div class="stat-label">System Roles Configured</div>
+                <div class="stat-val">{{ active_doctors }}</div>
+                <div class="stat-label">Verified Doctors</div>
             </div>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon">⚡</div>
+            <div class="stat-icon">👥</div>
             <div>
-                <div class="stat-val">Online</div>
-                <div class="stat-label">FastAPI REST Status</div>
+                <div class="stat-val">{{ total_users }}</div>
+                <div class="stat-label">Total Registered Users</div>
             </div>
         </div>
     </div>
 
     <!-- Direct Management Links -->
     <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
-        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Administrative Operations</h3>
-        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1rem;">
-            Quick links to access Django Administration and API infrastructure documentation:
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Hospital Operations Management</h3>
+        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1.25rem;">
+            Central administration hub for clinical departments, doctors, and operational infrastructure:
         </p>
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-            <a href="/django-admin/" class="btn btn-primary" target="_blank">Open Django Administration</a>
+            <a href="/admin/departments/" class="btn btn-primary">Manage Departments & Specialities</a>
+            <a href="/doctors/" class="btn btn-outline">Doctor Directory</a>
+            <a href="/django-admin/" class="btn btn-outline" target="_blank">Django Backoffice</a>
             <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">FastAPI Swagger UI</a>
-            <a href="http://127.0.0.1:8000/api/v1/health/ready" target="_blank" class="btn btn-outline">Database Readiness Probe</a>
         </div>
     </div>
 </div>
 {% endblock %}
-

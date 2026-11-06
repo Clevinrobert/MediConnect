@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}Receptionist Staff Profile | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 700px; margin: 0 auto;">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Front-Desk Staff Profile</h1>
+            <p class="card-subtitle">Hospital Receptionist Operational Credentials & Shift Information.</p>
+        </div>
+        <a href="/receptionist/dashboard/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">&larr; Back to Dashboard</a>
+    </div>
+
+    <form method="POST" action="/receptionist/profile/">
+        {% csrf_token %}
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+            <!-- Username (Readonly) -->
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                <input type="text" class="form-control" value="{{ profile.username }}" disabled style="background-color: var(--bg-body);">
+            </div>
+
+            <!-- Email (Readonly) -->
+            <div class="form-group">
+                <label class="form-label">Email Address</label>
+                <input type="email" class="form-control" value="{{ profile.email }}" disabled style="background-color: var(--bg-body);">
+            </div>
+
+            <!-- Staff ID (Readonly) -->
+            <div class="form-group">
+                <label class="form-label">Staff Badge ID</label>
+                <input type="text" class="form-control" value="{{ profile.staff_id }}" disabled style="background-color: var(--bg-body); font-weight: 600;">
+            </div>
+
+            <!-- Desk Location -->
+            <div class="form-group">
+                <label class="form-label" for="desk_location">Front-Desk Station / Location</label>
+                <input type="text" id="desk_location" name="desk_location" class="form-control" value="{{ profile.desk_location }}" placeholder="e.g. Main Lobby, Desk A">
+            </div>
+        </div>
+
+        <!-- Shift Details -->
+        <div class="form-group">
+            <label class="form-label" for="shift_details">Assigned Shift Hours</label>
+            <input type="text" id="shift_details" name="shift_details" class="form-control" value="{{ profile.shift_details }}" placeholder="e.g. Morning Shift (08:00 - 16:00)">
+        </div>
+
+        <div class="alert alert-info" style="font-size: 0.875rem;">
+            <strong>Staff Boundary Notice:</strong> Front-desk accounts are strictly restricted from accessing patient clinical consultation notes, electronic prescriptions, or diagnosis records.
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+            <a href="/receptionist/dashboard/" class="btn btn-outline">Cancel</a>
+            <button type="submit" class="btn btn-primary">Update Staff Profile</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

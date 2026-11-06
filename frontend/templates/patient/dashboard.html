@@ -7,25 +7,39 @@
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
         <div>
             <h1 class="card-title">Patient Portal Dashboard</h1>
-            <p class="card-subtitle">Welcome, {{ user.username }} ({{ user.email }})</p>
+            <p class="card-subtitle">Welcome, {{ user.username }} &bull; {{ user.email }}</p>
         </div>
-        <div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <a href="/patient/profile/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Edit Health Profile</a>
             <span class="role-badge badge-patient">Active Patient</span>
         </div>
     </div>
 
-    <!-- Foundation Notice -->
-    <div class="dev-banner">
-        <h4>
-            <span>🏥</span> Agile Development Module: Patient Portal & Telehealth
-        </h4>
-        <p>
-            <strong>Foundation Phase Verified:</strong> Frontend template rendering, session authentication, and role authorization checks are operating normally. The booking engine, telehealth video rooms, and prescription downloads will be plugged into this dashboard in the upcoming sprints.
-        </p>
+    <!-- Health Summary Banner -->
+    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: 1.25rem; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <div style="font-weight: 700; color: #166534; font-size: 1.05rem; margin-bottom: 0.25rem;">
+                Health Profile: {% if profile.blood_group and profile.blood_group != "UNKNOWN" %}Configured (Blood Group: {{ profile.blood_group }}){% else %}Incomplete{% endif %}
+            </div>
+            <div style="color: #15803d; font-size: 0.875rem;">
+                Emergency Contact: {% if profile.emergency_contact_phone %}{{ profile.emergency_contact_name }} ({{ profile.emergency_contact_phone }}){% else %}Not yet provided{% endif %}
+            </div>
+        </div>
+        {% if not profile.blood_group or profile.blood_group == "UNKNOWN" %}
+            <a href="/patient/profile/" class="btn btn-primary" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">Complete Profile</a>
+        {% endif %}
     </div>
 
-    <!-- Feature Placeholders -->
+    <!-- Live Metrics Grid -->
     <div class="dashboard-grid">
+        <div class="stat-card">
+            <div class="stat-icon">🏥</div>
+            <div>
+                <div class="stat-val">{{ departments_count }}</div>
+                <div class="stat-label">Hospital Departments</div>
+            </div>
+        </div>
+
         <div class="stat-card">
             <div class="stat-icon">📅</div>
             <div>
@@ -41,28 +55,19 @@
                 <div class="stat-label">Active Prescriptions</div>
             </div>
         </div>
-
-        <div class="stat-card">
-            <div class="stat-icon">🩺</div>
-            <div>
-                <div class="stat-val">Active</div>
-                <div class="stat-label">Telehealth Readiness</div>
-            </div>
-        </div>
     </div>
 
-    <!-- Next Actions -->
+    <!-- Quick Actions -->
     <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
-        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Quick Actions Foundation</h3>
-        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1rem;">
-            When Feature Modules are integrated by Developer 1 and Developer 2:
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Quick Actions</h3>
+        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1.25rem;">
+            Access doctors, browse departments and specialities, or update your health history:
         </p>
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-            <button class="btn btn-primary" disabled style="opacity: 0.6; cursor: not-allowed;">+ Book New Appointment (Feature Coming Soon)</button>
-            <button class="btn btn-outline" disabled style="opacity: 0.6; cursor: not-allowed;">View Medical Records (Feature Coming Soon)</button>
-            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">Explore OpenAPI / Swagger Contract</a>
+            <a href="/doctors/" class="btn btn-primary">Find Doctors & Specialists</a>
+            <a href="/patient/profile/" class="btn btn-outline">My Demographics & Medical Profile</a>
+            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">FastAPI REST Docs</a>
         </div>
     </div>
 </div>
 {% endblock %}
-

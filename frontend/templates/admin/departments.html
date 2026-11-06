@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Departments & Specialities | MediConnect Admin{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Hospital Clinical Departments & Specialities</h1>
+            <p class="card-subtitle">Configure medical departments, clinical specialities, and head-of-department assignments.</p>
+        </div>
+        <a href="/admin/dashboard/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">&larr; Back to Admin Hub</a>
+    </div>
+
+    <!-- Quick Forms Grid -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
+        <!-- Add Department Form -->
+        <div style="background: var(--bg-body); padding: 1.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+            <h3 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 1rem;">+ Add New Department</h3>
+            <form method="POST" action="/admin/departments/">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_department">
+
+                <div class="form-group">
+                    <label class="form-label" for="dept_name">Department Name *</label>
+                    <input type="text" id="dept_name" name="name" class="form-control" placeholder="e.g. Oncology" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="dept_code">Department Code *</label>
+                    <input type="text" id="dept_code" name="code" class="form-control" placeholder="e.g. ONCO" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="dept_desc">Description</label>
+                    <textarea id="dept_desc" name="description" class="form-control" rows="2" placeholder="Clinical scope and patient focus..."></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Create Department</button>
+            </form>
+        </div>
+
+        <!-- Add Speciality Form -->
+        <div style="background: var(--bg-body); padding: 1.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+            <h3 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 1rem;">+ Add New Speciality</h3>
+            <form method="POST" action="/admin/departments/">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_speciality">
+
+                <div class="form-group">
+                    <label class="form-label" for="spec_dept">Parent Department *</label>
+                    <select id="spec_dept" name="department_id" class="form-control" required>
+                        <option value="">Select Department</option>
+                        {% for dept in departments %}
+                            <option value="{{ dept.id }}">{{ dept.name }} ({{ dept.code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="spec_name">Speciality Name *</label>
+                    <input type="text" id="spec_name" name="name" class="form-control" placeholder="e.g. Radiation Oncology" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="spec_code">Speciality Code *</label>
+                    <input type="text" id="spec_code" name="code" class="form-control" placeholder="e.g. ONCO_RAD" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="spec_desc">Description</label>
+                    <textarea id="spec_desc" name="description" class="form-control" rows="1" placeholder="Clinical focus..."></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Create Speciality</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Existing Departments & Specialities Overview -->
+    <h3 style="font-size: 1.2rem; color: var(--secondary); margin-bottom: 1rem;">Existing Departments ({{ departments|length }})</h3>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem;">
+        {% for dept in departments %}
+            <div style="border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem; background: white;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                    <div>
+                        <h4 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 0.2rem;">{{ dept.name }}</h4>
+                        <span style="font-size: 0.8rem; background: #e0f2fe; color: #0284c7; padding: 0.15rem 0.4rem; border-radius: 4px; font-weight: 600;">
+                            Code: {{ dept.code }}
+                        </span>
+                    </div>
+                    {% if dept.is_active %}
+                        <span style="background: #ecfdf5; color: #059669; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Active</span>
+                    {% else %}
+                        <span style="background: #fef2f2; color: #dc2626; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Inactive</span>
+                    {% endif %}
+                </div>
+
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.75rem; min-height: 38px;">
+                    {{ dept.description|default:"No description provided." }}
+                </p>
+
+                <div style="border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
+                    <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+                        <strong>Head of Department:</strong> {{ dept.head_of_department_name|default:"Not Assigned" }}
+                    </div>
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">
+                        <strong>Active Specialities:</strong> {{ dept.speciality_count }}
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- Specialities Table -->
+    <h3 style="font-size: 1.2rem; color: var(--secondary); margin-top: 2.5rem; margin-bottom: 1rem;">All Clinical Specialities ({{ specialities|length }})</h3>
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+            <thead>
+                <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                    <th style="padding: 0.75rem 1rem;">Speciality</th>
+                    <th style="padding: 0.75rem 1rem;">Code</th>
+                    <th style="padding: 0.75rem 1rem;">Department</th>
+                    <th style="padding: 0.75rem 1rem;">Description</th>
+                    <th style="padding: 0.75rem 1rem;">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for spec in specialities %}
+                    <tr style="border-bottom: 1px solid var(--border-color);">
+                        <td style="padding: 0.75rem 1rem; font-weight: 600; color: var(--secondary);">{{ spec.name }}</td>
+                        <td style="padding: 0.75rem 1rem; font-family: monospace;">{{ spec.code }}</td>
+                        <td style="padding: 0.75rem 1rem;">{{ spec.department_name }} ({{ spec.department_code }})</td>
+                        <td style="padding: 0.75rem 1rem; color: var(--text-muted);">{{ spec.description }}</td>
+                        <td style="padding: 0.75rem 1rem;">
+                            {% if spec.is_active %}
+                                <span style="background: #ecfdf5; color: #059669; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Active</span>
+                            {% else %}
+                                <span style="background: #fef2f2; color: #dc2626; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Inactive</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
