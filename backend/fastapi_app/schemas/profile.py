@@ -126,3 +126,4 @@ class ReceptionistProfileSchema(BaseModel):
     desk_location: Optional[str] = ""
     shift_details: Optional[str] = ""
     created_at: Optional[str] = None
+

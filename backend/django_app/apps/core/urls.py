@@ -1,6 +1,7 @@
 """
 Core URLs
-Routing for role portals, user profiles, directories, and department management.
+Routing for role portals, user profiles, directories, department management,
+doctor availability schedules, and patient appointment booking.
 """
 
 from django.urls import path
@@ -15,6 +16,13 @@ from .views import (
     receptionist_profile_view,
     doctors_directory_view,
     admin_departments_view,
+    doctor_schedule_view,
+    patient_appointments_view,
+    patient_book_appointment_view,
+    patient_appointments_manage_view,
+    receptionist_appointments_view,
+    receptionist_appointments_manage_view,
+    admin_appointments_view,
 )
 
 app_name = "core"
@@ -31,4 +39,12 @@ urlpatterns = [
     path("receptionist/profile/", receptionist_profile_view, name="receptionist_profile"),
     path("doctors/", doctors_directory_view, name="doctors_directory"),
     path("admin/departments/", admin_departments_view, name="admin_departments"),
+    # Phase 3 Scheduling & Appointment Routes
+    path("doctor/schedule/", doctor_schedule_view, name="doctor_schedule"),
+    path("patient/appointments/", patient_appointments_view, name="patient_appointments"),
+    path("patient/appointments/book/", patient_book_appointment_view, name="patient_book_appointment"),
+    path("patient/appointments/manage/", patient_appointments_manage_view, name="patient_appointments_manage"),
+    path("receptionist/appointments/", receptionist_appointments_view, name="receptionist_appointments"),
+    path("receptionist/appointments/manage/", receptionist_appointments_manage_view, name="receptionist_appointments_manage"),
+    path("admin/appointments/", admin_appointments_view, name="admin_appointments"),
 ]

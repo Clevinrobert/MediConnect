@@ -40,6 +40,28 @@ This document defines database standards, authoritative schema ownership, migrat
 
 ---
 
+## 3.1. Clinical Taxonomy & Profile Tables (Phase 2)
+
+- `departments`: Hospital clinical departments with unique `code` and `name`.
+- `specialities`: Medical specialities mapped to parent departments (`ON DELETE CASCADE`).
+- `patient_profiles`: 1-to-1 extension of `users` with demographic and confidential health history.
+- `doctor_profiles`: 1-to-1 extension of `users` with license number, fees, qualifications, bio, and telehealth toggle.
+- `doctor_specialities`: Many-to-many intermediate mapping doctors to multiple specialities.
+- `receptionist_profiles`: 1-to-1 extension of `users` for front-desk staff ID and station location.
+
+---
+
+## 3.2. Doctor Availability & Appointment Tables (Phase 3)
+
+- `doctor_schedules`: Regular weekly shifts by weekday (0=Mon to 6=Sun), start/end time, and slot duration.
+- `doctor_breaks`: Scheduled breaks (e.g. lunch) during working hours, excluding slots from booking.
+- `doctor_holidays`: Full-day closures or leaves with unique constraint `UNIQUE (doctor_id, holiday_date)`.
+- `doctor_unavailable_periods`: Specific date-time ranges blocking slot calculation.
+- `appointments`: Patient-doctor clinical bookings with type (`IN_PERSON`, `TELEHEALTH`) and status (`CONFIRMED`, `COMPLETED`, `CANCELLED`, `NO_SHOW`). Indexed on `(doctor_id, appointment_date, status)` and `(patient_id, status)`. Atomic transactions prevent overlapping confirmed bookings.
+
+
+---
+
 ## 4. Schema Change Workflow for Developers
 
 When implementing new modules (e.g., appointments, doctor schedules, prescriptions), follow this sequence:

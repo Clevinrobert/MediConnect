@@ -255,3 +255,4 @@ class ProfileService:
             "shift_details": profile.shift_details,
             "created_at": profile.created_at.isoformat() if profile.created_at else None,
         }
+

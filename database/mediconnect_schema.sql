@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `is_verified` TINYINT(1) NOT NULL DEFAULT 0,
   `is_staff` TINYINT(1) NOT NULL DEFAULT 0,
   `is_superuser` TINYINT(1) NOT NULL DEFAULT 0,
+  
   `last_login` DATETIME(6) NULL,
   `created_at` DATETIME(6) NOT NULL,
   `updated_at` DATETIME(6) NOT NULL,
@@ -168,5 +169,100 @@ CREATE TABLE IF NOT EXISTS `receptionist_profiles` (
   INDEX `idx_receptionist_profiles_user` (`user_id`),
   INDEX `idx_receptionist_profiles_staff_id` (`staff_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ========================================================
+-- Phase 3: Doctor Availability & Appointment Scheduling
+-- ========================================================
+
+-- 11. Doctor Working Schedules Table
+CREATE TABLE IF NOT EXISTS `doctor_schedules` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `doctor_id` BIGINT NOT NULL,
+  `weekday` SMALLINT UNSIGNED NOT NULL,
+  `start_time` TIME NOT NULL,
+  `end_time` TIME NOT NULL,
+  `slot_duration_minutes` INT UNSIGNED NOT NULL DEFAULT 30,
+  `effective_from` DATE NULL,
+  `effective_until` DATE NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL,
+  CONSTRAINT `fk_doc_sched_doctor` FOREIGN KEY (`doctor_id`) REFERENCES `doctor_profiles` (`id`) ON DELETE CASCADE,
+  INDEX `idx_doc_sched_lookup` (`doctor_id`, `weekday`, `is_active`),
+  INDEX `idx_doc_sched_weekday` (`weekday`),
+  INDEX `idx_doc_sched_times` (`start_time`, `end_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. Doctor Breaks Table
+CREATE TABLE IF NOT EXISTS `doctor_breaks` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `doctor_id` BIGINT NOT NULL,
+  `weekday` SMALLINT UNSIGNED NULL,
+  `start_time` TIME NOT NULL,
+  `end_time` TIME NOT NULL,
+  `description` VARCHAR(100) NOT NULL DEFAULT 'Lunch Break',
+  `effective_from` DATE NULL,
+  `effective_until` DATE NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL,
+  CONSTRAINT `fk_doc_breaks_doctor` FOREIGN KEY (`doctor_id`) REFERENCES `doctor_profiles` (`id`) ON DELETE CASCADE,
+  INDEX `idx_doc_breaks_lookup` (`doctor_id`, `is_active`),
+  INDEX `idx_doc_breaks_weekday` (`weekday`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. Doctor Holidays Table
+CREATE TABLE IF NOT EXISTS `doctor_holidays` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `doctor_id` BIGINT NOT NULL,
+  `holiday_date` DATE NOT NULL,
+  `description` VARCHAR(255) NOT NULL DEFAULT 'Annual Leave / Public Holiday',
+  `created_at` DATETIME(6) NOT NULL,
+  UNIQUE KEY `uniq_doctor_holiday` (`doctor_id`, `holiday_date`),
+  CONSTRAINT `fk_doc_holidays_doctor` FOREIGN KEY (`doctor_id`) REFERENCES `doctor_profiles` (`id`) ON DELETE CASCADE,
+  INDEX `idx_doc_holidays_date` (`holiday_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 14. Doctor Unavailable Periods Table
+CREATE TABLE IF NOT EXISTS `doctor_unavailable_periods` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `doctor_id` BIGINT NOT NULL,
+  `start_datetime` DATETIME(6) NOT NULL,
+  `end_datetime` DATETIME(6) NOT NULL,
+  `reason` VARCHAR(255) NOT NULL DEFAULT '',
+  `created_by_id` BIGINT NULL,
+  `created_at` DATETIME(6) NOT NULL,
+  CONSTRAINT `fk_doc_unavail_doctor` FOREIGN KEY (`doctor_id`) REFERENCES `doctor_profiles` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_doc_unavail_user` FOREIGN KEY (`created_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  INDEX `idx_doc_unavail_range` (`doctor_id`, `start_datetime`, `end_datetime`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 15. Appointments Table
+CREATE TABLE IF NOT EXISTS `appointments` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `patient_id` BIGINT NOT NULL,
+  `doctor_id` BIGINT NOT NULL,
+  `appointment_date` DATE NOT NULL,
+  `start_time` TIME NOT NULL,
+  `end_time` TIME NOT NULL,
+  `appointment_type` VARCHAR(20) NOT NULL DEFAULT 'IN_PERSON',
+  `status` VARCHAR(20) NOT NULL DEFAULT 'CONFIRMED',
+  `reason_for_visit` TEXT NOT NULL,
+  `cancellation_reason` TEXT NOT NULL,
+  `cancelled_by_id` BIGINT NULL,
+  `cancelled_at` DATETIME(6) NULL,
+  `created_by_id` BIGINT NULL,
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL,
+  CONSTRAINT `fk_appointments_patient` FOREIGN KEY (`patient_id`) REFERENCES `patient_profiles` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_appointments_doctor` FOREIGN KEY (`doctor_id`) REFERENCES `doctor_profiles` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_appointments_cancelled_by` FOREIGN KEY (`cancelled_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_appointments_created_by` FOREIGN KEY (`created_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  INDEX `idx_appointments_doc_date_stat` (`doctor_id`, `appointment_date`, `status`),
+  INDEX `idx_appointments_patient_stat` (`patient_id`, `status`),
+  INDEX `idx_appointments_date_stat` (`appointment_date`, `status`),
+  INDEX `idx_appointments_times` (`start_time`, `end_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 

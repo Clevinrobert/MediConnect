@@ -33,20 +33,26 @@
                 {% if user.is_authenticated %}
                     {% if "PATIENT" in user.role_names %}
                         <li><a href="/patient/dashboard/" class="nav-link">Patient Portal</a></li>
-                        <li><a href="/doctors/" class="nav-link">Find Doctors</a></li>
+                        <li><a href="/patient/appointments/" class="nav-link">My Appointments</a></li>
+                        <li><a href="/patient/appointments/book/" class="nav-link">Book Visit</a></li>
+                        <li><a href="/doctors/" class="nav-link">Doctors</a></li>
                         <li><a href="/patient/profile/" class="nav-link">My Profile</a></li>
                     {% endif %}
                     {% if "DOCTOR" in user.role_names %}
                         <li><a href="/doctor/dashboard/" class="nav-link">Doctor Portal</a></li>
+                        <li><a href="/doctor/schedule/" class="nav-link">My Schedule</a></li>
                         <li><a href="/doctor/profile/" class="nav-link">Doctor Profile</a></li>
                     {% endif %}
                     {% if "RECEPTIONIST" in user.role_names %}
                         <li><a href="/receptionist/dashboard/" class="nav-link">Receptionist Portal</a></li>
+                        <li><a href="/receptionist/appointments/" class="nav-link">Daily Roster</a></li>
+                        <li><a href="/patient/appointments/book/" class="nav-link">Book Patient</a></li>
                         <li><a href="/doctors/" class="nav-link">Doctor Directory</a></li>
                         <li><a href="/receptionist/profile/" class="nav-link">Staff Profile</a></li>
                     {% endif %}
                     {% if user.is_staff or "ADMIN" in user.role_names %}
                         <li><a href="/admin/dashboard/" class="nav-link">Hospital Admin</a></li>
+                        <li><a href="/admin/appointments/" class="nav-link">All Appointments</a></li>
                         <li><a href="/admin/departments/" class="nav-link">Departments</a></li>
                         <li><a href="/django-admin/" class="nav-link" target="_blank">Django Admin</a></li>
                     {% endif %}

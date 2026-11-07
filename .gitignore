@@ -23,7 +23,11 @@ db.sqlite3
 db.sqlite3-journal
 *.sqlite3
 *.sqlite3-journal
+# Database backups
+database/backups/
 database/*.sqlite3
+database/*.sql.bak
+database/*.dump
 media/
 
 # Storage & Prescriptions uploaded files (keep directory, ignore uploads)

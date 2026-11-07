@@ -101,8 +101,40 @@ The system is designed with a **Separation of Concerns (SoC)** hybrid architectu
 Both Django and FastAPI depend on this shared layer:
 1. `services/auth_service.py`: Centralized password hashing, signature verification, and token lifecycle.
 2. `services/user_service.py`: Standard user lookup and authentication queries.
-3. `permissions/rbac.py`: Canonical `RoleEnum` (`PATIENT`, `DOCTOR`, `ADMIN`, `RECEPTIONIST`) and authorization evaluators (`has_role`, `require_role`).
-4. `database/connection.py`: MySQL connection manager, health check ping, and configuration loader.
-5. `utils/responses.py`: Standardized success and error envelope models.
-6. `utils/validators.py`: Common validation logic for email addresses, usernames, passwords, and phone numbers.
+3. `services/department_service.py`: Clinical departments and medical specialities taxonomy.
+4. `services/profile_service.py`: Patient demographics, doctor qualifications/fees, and receptionist profiles.
+5. `services/scheduling_service.py`: Weekly working shifts, scheduled breaks, holidays, unavailable periods, and dynamic slot generation engine.
+6. `services/appointment_service.py`: Atomic booking engine, row-level locking concurrency protection, rescheduling, and cancellations.
+7. `permissions/rbac.py`: Canonical `RoleEnum` (`PATIENT`, `DOCTOR`, `ADMIN`, `RECEPTIONIST`) and authorization evaluators (`has_role`, `require_role`, `can_access_clinical_data`).
+8. `database/connection.py`: MySQL connection manager, health check ping, and configuration loader.
+9. `utils/responses.py`: Standardized success and error envelope models.
+10. `utils/validators.py`: Common validation logic for email addresses, usernames, passwords, and phone numbers.
+
+---
+
+## 6. Appointment Lifecycle & Concurrency Architecture
+
+### A. Lifecycle State Machine
+```
+   [ AVAILABLE SLOT ]
+           │
+           │ (Atomic Booking with select_for_update)
+           ▼
+     [ CONFIRMED ] ─────────────────────────┐
+           │                                │
+     ┌─────┴──────────────┐                 │ (Cancelled by Patient/Staff)
+     ▼                    ▼                 ▼
+[ COMPLETED ]        [ NO_SHOW ]       [ CANCELLED ]
+                                            │
+                                            ▼
+                                  (Slot Released to Pool)
+```
+
+### B. Concurrency & Double-Booking Prevention Strategy
+- **Transaction Isolation**: Encapsulated within Django's `transaction.atomic()` ensuring strict ACID guarantees.
+- **Row-Level Serialization**: Executes `DoctorProfile.objects.select_for_update()` to serialize concurrent slot requests for the target doctor.
+- **Overlapping Check**: Executes `Appointment.objects.select_for_update().filter(doctor_id=..., appointment_date=..., status__in=['CONFIRMED', 'PENDING'], start_time__lt=end_time, end_time__gt=start_time)` inside the transaction.
+- **Conflict Handling**: Competing transactions detect overlapping active bookings and raise an explicit `AppointmentConflictError`, returning an HTTP 409 Conflict response.
+- **Immediate Slot Release**: When an appointment is marked `CANCELLED`, it is excluded from active conflicts, immediately restoring the slot to the available slot pool.
+
 

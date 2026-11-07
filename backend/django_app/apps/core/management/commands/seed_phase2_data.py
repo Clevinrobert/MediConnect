@@ -1,11 +1,11 @@
 """
 Seed Phase 2 Data Command
-Idempotently provisions core hospital departments, specialities, and attaches
-initial profiles to demo accounts (dr_smith, patient_john, receptionist_mary).
+Idempotently provisions core hospital departments, specialities, demo accounts
+(admin, dr_smith, patient_john, receptionist_mary), and attaches initial profiles.
 """
 
 from django.core.management.base import BaseCommand
-from apps.accounts.models import User
+from apps.accounts.models import User, Role, UserRole
 from apps.core.models import (
     Department,
     Speciality,
@@ -22,6 +22,43 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.stdout.write("Provisioning MediConnect clinical departments...")
 
+        # 1. Ensure Roles
+        roles_data = [
+            ("PATIENT", "Hospital patient seeking appointments and telehealth consultations"),
+            ("DOCTOR", "Medical professional conducting appointments and telehealth sessions"),
+            ("ADMIN", "Hospital system administrator with global operational authority"),
+            ("RECEPTIONIST", "Front-desk personnel handling patient check-in and basic scheduling"),
+        ]
+        role_objs = {}
+        for r_name, r_desc in roles_data:
+            r_obj, _ = Role.objects.get_or_create(role_name=r_name, defaults={"description": r_desc})
+            role_objs[r_name] = r_obj
+
+        # 2. Ensure Demo Users
+        demo_users = [
+            ("admin", "admin@mediconnect.org", "AdminPassword123!", "ADMIN", True, True),
+            ("dr_smith", "dr_smith@mediconnect.org", "DoctorPassword123!", "DOCTOR", True, False),
+            ("patient_john", "patient_john@mediconnect.org", "PatientPassword123!", "PATIENT", False, False),
+            ("receptionist_mary", "receptionist_mary@mediconnect.org", "ReceptionistPass123!", "RECEPTIONIST", False, False),
+        ]
+        users = {}
+        for uname, uemail, upass, urole, is_staff, is_super in demo_users:
+            user = User.objects.filter(username=uname).first()
+            if not user:
+                user = User.objects.create_user(
+                    username=uname,
+                    email=uemail,
+                    password=upass,
+                    is_staff=is_staff,
+                    is_superuser=is_super,
+                    is_verified=True,
+                    is_active=True
+                )
+                self.stdout.write(self.style.SUCCESS(f"  [+] Created user: {uname}"))
+            users[uname] = user
+            UserRole.objects.get_or_create(user=user, role=role_objs[urole])
+
+        # 3. Provision Departments
         dept_data = [
             ("Cardiology", "CARDIO", "Diagnosis and treatment of heart and vascular disorders."),
             ("Neurology", "NEURO", "Disorders of the nervous system, brain, and spine."),
@@ -42,6 +79,7 @@ class Command(BaseCommand):
             else:
                 self.stdout.write(self.style.WARNING(f"  [=] Department exists: {name} ({code})"))
 
+        # 4. Provision Specialities
         self.stdout.write("Provisioning clinical specialities...")
         spec_data = [
             ("Interventional Cardiology", "CARDIO_INT", "CARDIO", "Catheter-based treatment of structural heart diseases."),
@@ -66,8 +104,8 @@ class Command(BaseCommand):
                 if created:
                     self.stdout.write(self.style.SUCCESS(f"  [+] Speciality created: {name}"))
 
-        # Link demo doctor `dr_smith` to Cardiology
-        dr_user = User.objects.filter(username="dr_smith").first()
+        # 5. Link demo doctor `dr_smith` to Cardiology
+        dr_user = users.get("dr_smith")
         if dr_user:
             doc_profile, created = DoctorProfile.objects.get_or_create(
                 user=dr_user,
@@ -92,8 +130,8 @@ class Command(BaseCommand):
                 )
             self.stdout.write(self.style.SUCCESS("  [+] Configured DoctorProfile for dr_smith."))
 
-        # Link demo patient `patient_john`
-        patient_user = User.objects.filter(username="patient_john").first()
+        # 6. Link demo patient `patient_john`
+        patient_user = users.get("patient_john")
         if patient_user:
             PatientProfile.objects.get_or_create(
                 user=patient_user,
@@ -108,8 +146,8 @@ class Command(BaseCommand):
             )
             self.stdout.write(self.style.SUCCESS("  [+] Configured PatientProfile for patient_john."))
 
-        # Link demo receptionist `receptionist_mary`
-        rec_user = User.objects.filter(username="receptionist_mary").first()
+        # 7. Link demo receptionist `receptionist_mary`
+        rec_user = users.get("receptionist_mary")
         if rec_user:
             ReceptionistProfile.objects.get_or_create(
                 user=rec_user,

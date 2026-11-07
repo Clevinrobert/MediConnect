@@ -1,6 +1,7 @@
 """
 Core Admin Configuration
-Hospital operations administration for departments, specialities, and staff profiles.
+Hospital operations administration for departments, specialities, staff profiles,
+doctor schedules, and appointments.
 """
 
 from django.contrib import admin
@@ -11,6 +12,11 @@ from .models import (
     DoctorProfile,
     DoctorSpeciality,
     ReceptionistProfile,
+    DoctorSchedule,
+    DoctorBreak,
+    DoctorHoliday,
+    DoctorUnavailablePeriod,
+    Appointment,
 )
 
 
@@ -51,3 +57,37 @@ class PatientProfileAdmin(admin.ModelAdmin):
 class ReceptionistProfileAdmin(admin.ModelAdmin):
     list_display = ("user", "staff_id", "desk_location")
     search_fields = ("user__username", "staff_id")
+
+
+@admin.register(DoctorSchedule)
+class DoctorScheduleAdmin(admin.ModelAdmin):
+    list_display = ("doctor", "weekday", "start_time", "end_time", "slot_duration_minutes", "is_active")
+    list_filter = ("weekday", "is_active")
+    search_fields = ("doctor__user__username", "doctor__license_number")
+
+
+@admin.register(DoctorBreak)
+class DoctorBreakAdmin(admin.ModelAdmin):
+    list_display = ("doctor", "description", "weekday", "start_time", "end_time", "is_active")
+    list_filter = ("weekday", "is_active")
+    search_fields = ("doctor__user__username", "description")
+
+
+@admin.register(DoctorHoliday)
+class DoctorHolidayAdmin(admin.ModelAdmin):
+    list_display = ("doctor", "holiday_date", "description")
+    list_filter = ("holiday_date",)
+    search_fields = ("doctor__user__username", "description")
+
+
+@admin.register(DoctorUnavailablePeriod)
+class DoctorUnavailablePeriodAdmin(admin.ModelAdmin):
+    list_display = ("doctor", "start_datetime", "end_datetime", "reason")
+    search_fields = ("doctor__user__username", "reason")
+
+
+@admin.register(Appointment)
+class AppointmentAdmin(admin.ModelAdmin):
+    list_display = ("id", "patient", "doctor", "appointment_date", "start_time", "end_time", "appointment_type", "status")
+    list_filter = ("status", "appointment_type", "appointment_date")
+    search_fields = ("patient__user__username", "doctor__user__username", "reason_for_visit")

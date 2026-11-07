@@ -175,3 +175,4 @@ class DepartmentService:
             "description": spec.description,
             "is_active": spec.is_active,
         }
+

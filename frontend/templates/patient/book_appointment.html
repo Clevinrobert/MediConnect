@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}Book Doctor Appointment | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 850px; margin: 0 auto;">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Schedule Doctor Appointment</h1>
+            <p class="card-subtitle">Select your specialist, choose an available date, and pick a confirmed consultation slot.</p>
+        </div>
+        <a href="/patient/appointments/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">My Appointments</a>
+    </div>
+
+    <!-- Step 1: Doctor & Date Filter Form -->
+    <form method="GET" action="/patient/appointments/book/" style="background: var(--bg-body); padding: 1.25rem; border-radius: var(--radius-sm); margin-bottom: 2rem; border: 1px solid var(--border-color);">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; align-items: flex-end;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="doc_select">Attending Doctor *</label>
+                <select id="doc_select" name="doctor_id" class="form-control" onchange="this.form.submit()">
+                    <option value="">-- Choose Doctor --</option>
+                    {% for d in doctors %}
+                        <option value="{{ d.id }}" {% if selected_doctor_id == d.id %}selected{% endif %}>
+                            Dr. {{ d.username }} &bull; {{ d.department_name }} (${{ d.consultation_fee|floatformat:2 }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="date_select">Appointment Date *</label>
+                <input type="date" id="date_select" name="date" class="form-control" value="{{ selected_date }}" min="{{ min_date }}" onchange="this.form.submit()">
+            </div>
+
+            <div>
+                <button type="submit" class="btn btn-outline btn-block" style="height: 42px;">Check Slots</button>
+            </div>
+        </div>
+    </form>
+
+    {% if selected_doctor %}
+        <!-- Doctor Info Header -->
+        <div style="border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem 1.25rem; background: #f8fafc; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <h3 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 0.2rem;">Dr. {{ selected_doctor.username }}</h3>
+                <span style="font-size: 0.85rem; color: var(--primary); font-weight: 600;">{{ selected_doctor.department_name }}</span> &bull;
+                <span style="font-size: 0.85rem; color: var(--text-muted);">{{ selected_doctor.qualifications }}</span>
+            </div>
+            <div>
+                <span style="font-size: 1.15rem; font-weight: 700; color: var(--secondary);">${{ selected_doctor.consultation_fee|floatformat:2 }}</span>
+                <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Per Consultation</span>
+            </div>
+        </div>
+
+        <!-- Booking Form -->
+        <form method="POST" action="/patient/appointments/book/">
+            {% csrf_token %}
+            <input type="hidden" name="doctor_id" value="{{ selected_doctor.id }}">
+            <input type="hidden" name="appointment_date" value="{{ selected_date }}">
+
+            <div class="form-group">
+                <label class="form-label">Available Time Slots for {{ selected_date }} *</label>
+                {% if available_slots %}
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+                        Select an available start time ({{ available_slots|length }} slots available):
+                    </p>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem;">
+                        {% for s in available_slots %}
+                            <label style="border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.6rem 0.5rem; text-align: center; cursor: pointer; background: white; transition: all 0.2s; font-size: 0.9rem;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='var(--border-color)'">
+                                <input type="radio" name="slot" value="{{ s.start_time }}-{{ s.end_time }}" required style="margin-right: 0.25rem;">
+                                <strong>{{ s.start_time }}</strong>
+                                <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">{{ s.end_time }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-sm); padding: 1.5rem; text-align: center; margin-bottom: 1.5rem;">
+                        <span style="font-size: 1.5rem;">📅</span>
+                        <h4 style="font-size: 1rem; color: #92400e; margin: 0.5rem 0;">No Available Slots on This Date</h4>
+                        <p style="font-size: 0.85rem; color: #b45309; margin: 0;">
+                            Dr. {{ selected_doctor.username }} has no open slots on {{ selected_date }}. Please select a different date or choose another doctor.
+                        </p>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if available_slots %}
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+                    <!-- Consultation Type -->
+                    <div class="form-group">
+                        <label class="form-label" for="apt_type">Consultation Mode *</label>
+                        <select id="apt_type" name="appointment_type" class="form-control" required>
+                            <option value="IN_PERSON">In-Person Hospital Visit</option>
+                            {% if selected_doctor.is_available_for_telehealth %}
+                                <option value="TELEHEALTH">📹 Telehealth Video Consultation</option>
+                            {% endif %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="reason">Reason for Visit / Chief Symptoms</label>
+                    <textarea id="reason" name="reason_for_visit" class="form-control" rows="3" placeholder="Briefly describe what symptoms or questions you wish to discuss with Dr. {{ selected_doctor.username }}..."></textarea>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+                    <a href="/patient/appointments/" class="btn btn-outline">Cancel</a>
+                    <button type="submit" class="btn btn-primary" style="padding: 0.6rem 1.5rem;">Confirm & Book Appointment</button>
+                </div>
+            {% endif %}
+        </form>
+    {% else %}
+        <p style="color: var(--text-muted); text-align: center; padding: 2rem 0;">
+            Please select an attending doctor above to view their calendar and book an appointment.
+        </p>
+    {% endif %}
+</div>
+{% endblock %}
