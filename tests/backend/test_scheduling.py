@@ -5,6 +5,7 @@ Atomic Booking, Double-Booking Concurrency Protection, and Appointment Lifecycle
 """
 
 import asyncio
+import threading
 from datetime import date, time, datetime, timedelta
 import pytest
 from httpx import AsyncClient, ASGITransport
@@ -12,6 +13,8 @@ from asgiref.sync import sync_to_async
 from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.test import Client as DjangoTestClient
+from django.db import connection
+from django.db.models import ProtectedError
 from fastapi_app.main import app
 from shared.services.auth_service import AuthService
 from shared.services.scheduling_service import SchedulingService
@@ -395,3 +398,341 @@ def test_django_portal_scheduling_and_appointments_access_control():
     res_adm_apts = client.get("/admin/appointments/")
     assert res_adm_apts.status_code == 200
     assert "Hospital-Wide Appointment Oversight" in res_adm_apts.content.decode("utf-8")
+
+
+# =============================================================================
+# 5. Dedicated MySQL Multi-Threaded Concurrency & Record Protection Regression
+# =============================================================================
+
+def test_concurrent_new_booking_vs_reschedule(target_booking_date):
+    """
+    CRITICAL CONCURRENCY REGRESSION:
+    Simulates a race condition between a new appointment booking and an appointment
+    reschedule targeting the exact same time slot on the same doctor.
+    Verifies that DoctorProfile row locking serializes both paths and exactly one succeeds.
+    """
+    dr = DoctorProfile.objects.filter(is_active=True).first()
+    p1 = PatientProfile.objects.first()
+    p2_user, _ = User.objects.get_or_create(username="concur_patient_2", email="c2@test.org")
+    p2, _ = PatientProfile.objects.get_or_create(user=p2_user)
+
+    target_slot_start = time(10, 0)
+    target_slot_end = time(10, 30)
+
+    # Clean pre-existing test appointments on these slots
+    Appointment.objects.filter(
+        doctor=dr,
+        appointment_date=target_booking_date,
+        start_time__in=[time(9, 0), target_slot_start]
+    ).delete()
+
+    # Pre-condition: Create existing appointment for Patient 1 at 09:00 - 09:30
+    apt1 = AppointmentService.book_appointment(
+        patient_id=p1.id,
+        doctor_id=dr.id,
+        appointment_date=target_booking_date,
+        start_time=time(9, 0),
+        end_time=time(9, 30),
+        reason_for_visit="Pre-existing appointment to be rescheduled"
+    )
+
+    barrier = threading.Barrier(2)
+    thread_outcomes = []
+
+    def reschedule_worker():
+        connection.close()  # Force dedicated thread-local MySQL connection
+        try:
+            barrier.wait()
+            res = AppointmentService.reschedule_appointment(
+                appointment_id=apt1["id"],
+                new_date=target_booking_date,
+                new_start_time=target_slot_start,
+                new_end_time=target_slot_end,
+                requesting_user_id=p1.user_id,
+                user_roles=["PATIENT"]
+            )
+            thread_outcomes.append(("RESCHEDULE", "SUCCESS", res["id"]))
+        except AppointmentConflictError as e:
+            thread_outcomes.append(("RESCHEDULE", "CONFLICT", str(e)))
+        except Exception as e:
+            thread_outcomes.append(("RESCHEDULE", "ERROR", str(e)))
+        finally:
+            connection.close()
+
+    def book_worker():
+        connection.close()  # Force dedicated thread-local MySQL connection
+        try:
+            barrier.wait()
+            res = AppointmentService.book_appointment(
+                patient_id=p2.id,
+                doctor_id=dr.id,
+                appointment_date=target_booking_date,
+                start_time=target_slot_start,
+                end_time=target_slot_end,
+                reason_for_visit="Competing new booking attempt"
+            )
+            thread_outcomes.append(("BOOK", "SUCCESS", res["id"]))
+        except AppointmentConflictError as e:
+            thread_outcomes.append(("BOOK", "CONFLICT", str(e)))
+        except Exception as e:
+            thread_outcomes.append(("BOOK", "ERROR", str(e)))
+        finally:
+            connection.close()
+
+    t1 = threading.Thread(target=reschedule_worker)
+    t2 = threading.Thread(target=book_worker)
+
+    try:
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        outcomes = [r[1] for r in thread_outcomes]
+        assert "SUCCESS" in outcomes, "Exactly one concurrent operation must succeed."
+        assert "CONFLICT" in outcomes, "The competing concurrent operation must be rejected with conflict."
+
+        # Verify database has strictly ONE confirmed appointment on target_slot_start
+        confirmed_count = Appointment.objects.filter(
+            doctor=dr,
+            appointment_date=target_booking_date,
+            start_time=target_slot_start,
+            status="CONFIRMED"
+        ).count()
+        assert confirmed_count == 1, f"Expected exactly 1 confirmed appointment, found {confirmed_count}."
+    finally:
+        Appointment.objects.filter(
+            doctor=dr,
+            appointment_date=target_booking_date,
+            start_time__in=[time(9, 0), target_slot_start]
+        ).delete()
+        p2_user.delete()
+
+
+def test_concurrent_two_reschedules_same_slot(target_booking_date):
+    """
+    CRITICAL CONCURRENCY REGRESSION:
+    Simulates two patients simultaneously attempting to reschedule their distinct
+    appointments into the exact same destination slot.
+    Verifies that lock ordering serializes them and exactly one succeeds.
+    """
+    dr = DoctorProfile.objects.filter(is_active=True).first()
+    p1 = PatientProfile.objects.first()
+    p2_user, _ = User.objects.get_or_create(username="concur_patient_resched_2", email="c2r@test.org")
+    p2, _ = PatientProfile.objects.get_or_create(user=p2_user)
+
+    target_slot_start = time(11, 0)
+    target_slot_end = time(11, 30)
+
+    # Clean pre-existing
+    Appointment.objects.filter(
+        doctor=dr,
+        appointment_date=target_booking_date,
+        start_time__in=[time(9, 0), time(9, 30), target_slot_start]
+    ).delete()
+
+    apt1 = AppointmentService.book_appointment(
+        patient_id=p1.id,
+        doctor_id=dr.id,
+        appointment_date=target_booking_date,
+        start_time=time(9, 0),
+        end_time=time(9, 30),
+        reason_for_visit="Apt 1"
+    )
+    apt2 = AppointmentService.book_appointment(
+        patient_id=p2.id,
+        doctor_id=dr.id,
+        appointment_date=target_booking_date,
+        start_time=time(9, 30),
+        end_time=time(10, 0),
+        reason_for_visit="Apt 2"
+    )
+
+    barrier = threading.Barrier(2)
+    thread_outcomes = []
+
+    def resched_worker(apt_id, patient_user_id, worker_label):
+        connection.close()
+        try:
+            barrier.wait()
+            res = AppointmentService.reschedule_appointment(
+                appointment_id=apt_id,
+                new_date=target_booking_date,
+                new_start_time=target_slot_start,
+                new_end_time=target_slot_end,
+                requesting_user_id=patient_user_id,
+                user_roles=["PATIENT"]
+            )
+            thread_outcomes.append((worker_label, "SUCCESS", res["id"]))
+        except AppointmentConflictError as e:
+            thread_outcomes.append((worker_label, "CONFLICT", str(e)))
+        except Exception as e:
+            thread_outcomes.append((worker_label, "ERROR", str(e)))
+        finally:
+            connection.close()
+
+    t1 = threading.Thread(target=resched_worker, args=(apt1["id"], p1.user_id, "Worker-1"))
+    t2 = threading.Thread(target=resched_worker, args=(apt2["id"], p2.user_id, "Worker-2"))
+
+    try:
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        outcomes = [r[1] for r in thread_outcomes]
+        assert "SUCCESS" in outcomes, "One reschedule must succeed."
+        assert "CONFLICT" in outcomes, "Competing reschedule must be rejected with conflict."
+
+        confirmed_count = Appointment.objects.filter(
+            doctor=dr,
+            appointment_date=target_booking_date,
+            start_time=target_slot_start,
+            status="CONFIRMED"
+        ).count()
+        assert confirmed_count == 1, f"Expected exactly 1 confirmed appointment, found {confirmed_count}."
+    finally:
+        Appointment.objects.filter(
+            doctor=dr,
+            appointment_date=target_booking_date,
+            start_time__in=[time(9, 0), time(9, 30), target_slot_start]
+        ).delete()
+        p2_user.delete()
+
+
+def test_concurrent_reschedule_vs_cancellation(target_booking_date):
+    """
+    CRITICAL CONCURRENCY REGRESSION:
+    Simulates a race condition where one thread attempts to reschedule an appointment
+    while another thread simultaneously cancels that exact same appointment.
+    Verifies that appointment state transitions remain strictly atomic and consistent.
+    """
+    dr = DoctorProfile.objects.filter(is_active=True).first()
+    p1 = PatientProfile.objects.first()
+
+    Appointment.objects.filter(
+        doctor=dr,
+        appointment_date=target_booking_date,
+        start_time__in=[time(10, 0), time(14, 0)]
+    ).delete()
+
+    apt = AppointmentService.book_appointment(
+        patient_id=p1.id,
+        doctor_id=dr.id,
+        appointment_date=target_booking_date,
+        start_time=time(10, 0),
+        end_time=time(10, 30),
+        reason_for_visit="Race condition test"
+    )
+
+    barrier = threading.Barrier(2)
+    thread_outcomes = []
+
+    def cancel_worker():
+        connection.close()
+        try:
+            barrier.wait()
+            res = AppointmentService.cancel_appointment(
+                appointment_id=apt["id"],
+                reason="Cancellation in race test",
+                requesting_user_id=p1.user_id,
+                user_roles=["PATIENT"]
+            )
+            thread_outcomes.append(("CANCEL", "SUCCESS", res["status"]))
+        except Exception as e:
+            thread_outcomes.append(("CANCEL", "ERROR", str(e)))
+        finally:
+            connection.close()
+
+    def resched_worker():
+        connection.close()
+        try:
+            barrier.wait()
+            res = AppointmentService.reschedule_appointment(
+                appointment_id=apt["id"],
+                new_date=target_booking_date,
+                new_start_time=time(14, 0),
+                new_end_time=time(14, 30),
+                requesting_user_id=p1.user_id,
+                user_roles=["PATIENT"]
+            )
+            thread_outcomes.append(("RESCHEDULE", "SUCCESS", res["status"]))
+        except ValueError as e:
+            thread_outcomes.append(("RESCHEDULE", "REJECTED_ALREADY_CANCELLED", str(e)))
+        except Exception as e:
+            thread_outcomes.append(("RESCHEDULE", "ERROR", str(e)))
+        finally:
+            connection.close()
+
+    t1 = threading.Thread(target=cancel_worker)
+    t2 = threading.Thread(target=resched_worker)
+
+    try:
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        # Both threads finished cleanly without deadlock or unhandled database exceptions
+        errors = [r for r in thread_outcomes if r[1] == "ERROR"]
+        assert len(errors) == 0, f"Unexpected errors in race test: {errors}"
+
+        # Final record state must be coherent in MySQL
+        final_apt = Appointment.objects.get(id=apt["id"])
+        # Either:
+        # Case A: Cancel ran first -> Cancel SUCCESS, Reschedule REJECTED_ALREADY_CANCELLED, status CANCELLED at 10:00
+        # Case B: Reschedule ran first -> Reschedule SUCCESS, Cancel SUCCESS, status CANCELLED at 14:00
+        assert final_apt.status == "CANCELLED", f"Expected appointment to end in CANCELLED status, got {final_apt.status}"
+    finally:
+        Appointment.objects.filter(
+            doctor=dr,
+            appointment_date=target_booking_date,
+            start_time__in=[time(10, 0), time(14, 0)]
+        ).delete()
+
+
+def test_historical_appointment_protection_from_deletion(target_booking_date):
+    """
+    HIGH RECORD INTEGRITY REGRESSION:
+    Verifies that on_delete=models.PROTECT prevents deleting patients or doctors
+    who have existing appointment records in MySQL, preserving medical records.
+    """
+    u_pat, _ = User.objects.get_or_create(username="protect_patient_test", email="prot_pat@test.org")
+    p_pat, _ = PatientProfile.objects.get_or_create(user=u_pat)
+
+    u_doc, _ = User.objects.get_or_create(username="protect_doctor_test", email="prot_doc@test.org")
+    p_doc, _ = DoctorProfile.objects.get_or_create(user=u_doc, license_number="PROT-DOC-99")
+
+    apt = Appointment.objects.create(
+        patient=p_pat,
+        doctor=p_doc,
+        appointment_date=target_booking_date,
+        start_time=time(16, 0),
+        end_time=time(16, 30),
+        status="CONFIRMED"
+    )
+
+    try:
+        # 1. Attempt to delete patient who has an appointment -> Must raise ProtectedError
+        with pytest.raises(ProtectedError):
+            p_pat.delete()
+
+        # 2. Attempt to delete doctor who has an appointment -> Must raise ProtectedError
+        with pytest.raises(ProtectedError):
+            p_doc.delete()
+
+        # 3. Verify the appointment record remains completely intact in MySQL
+        refetched_apt = Appointment.objects.filter(id=apt.id).first()
+        assert refetched_apt is not None, "Appointment must remain intact when parent delete is blocked."
+        assert refetched_apt.status == "CONFIRMED"
+        assert refetched_apt.patient_id == p_pat.id
+        assert refetched_apt.doctor_id == p_doc.id
+
+    finally:
+        # Cleanup: delete the appointment first, then the profiles and users
+        Appointment.objects.filter(id=apt.id).delete()
+        p_pat.delete()
+        u_pat.delete()
+        p_doc.delete()
+        u_doc.delete()
+

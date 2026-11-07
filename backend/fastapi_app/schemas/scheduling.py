@@ -122,6 +122,7 @@ class AppointmentRescheduleSchema(BaseModel):
     new_date: date
     new_start_time: str = Field(..., description="Format HH:MM")
     new_end_time: str = Field(..., description="Format HH:MM")
+    new_doctor_id: Optional[int] = Field(None, description="Optional new doctor ID if transferring doctor")
 
 
 class AppointmentCancelSchema(BaseModel):

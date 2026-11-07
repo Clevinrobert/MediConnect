@@ -147,7 +147,8 @@ def reschedule_appointment(
             new_start_time=new_start_t,
             new_end_time=new_end_t,
             requesting_user_id=current_user["id"],
-            user_roles=roles
+            user_roles=roles,
+            new_doctor_id=payload.new_doctor_id
         )
         return updated
     except AppointmentConflictError as e:

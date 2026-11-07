@@ -390,12 +390,12 @@ class Appointment(models.Model):
     id = models.BigAutoField(primary_key=True)
     patient = models.ForeignKey(
         PatientProfile,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="appointments"
     )
     doctor = models.ForeignKey(
         DoctorProfile,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="appointments"
     )
     appointment_date = models.DateField(db_index=True)

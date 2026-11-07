@@ -161,10 +161,22 @@ class AppointmentService:
         new_start_time: time,
         new_end_time: time,
         requesting_user_id: int,
-        user_roles: List[str]
+        user_roles: List[str],
+        new_doctor_id: Optional[int] = None
     ) -> Dict[str, Any]:
-        """Reschedules an existing appointment to a new date and time with conflict detection."""
-        from apps.core.models import Appointment, DoctorProfile, DoctorSchedule, DoctorBreak, DoctorHoliday
+        """
+        Reschedules an existing appointment to a new date and time with strict concurrency locking.
+        Acquires DoctorProfile row lock(s) in ascending primary-key order inside transaction.atomic()
+        before checking destination slot availability. Re-fetches and validates appointment state.
+        """
+        from apps.core.models import (
+            Appointment,
+            DoctorProfile,
+            DoctorSchedule,
+            DoctorBreak,
+            DoctorHoliday,
+            DoctorUnavailablePeriod
+        )
 
         if new_start_time >= new_end_time:
             raise ValueError("Start time must precede end time.")
@@ -174,26 +186,58 @@ class AppointmentService:
             raise ValueError("Cannot reschedule to a past date.")
 
         with transaction.atomic():
+            # Initial probe to determine current appointment and involved doctor(s)
+            probe_apt = Appointment.objects.filter(id=appointment_id).first()
+            if not probe_apt:
+                raise ValueError(f"Appointment with ID {appointment_id} not found.")
+
+            AppointmentService._validate_appointment_access(probe_apt, requesting_user_id, user_roles)
+
+            if probe_apt.status in ["CANCELLED", "COMPLETED"]:
+                raise ValueError(f"Cannot reschedule an appointment that is already {probe_apt.status}.")
+
+            old_doc_id = probe_apt.doctor_id
+            target_doc_id = new_doctor_id if (new_doctor_id is not None) else old_doc_id
+
+            # 1. Deterministic lock acquisition order:
+            # Lock DoctorProfile row(s) in ascending primary-key order first (Level 1 in hierarchy)
+            doc_ids_to_lock = sorted(list(set([old_doc_id, target_doc_id])))
+            locked_doctors = {}
+            for doc_id in doc_ids_to_lock:
+                doc = (
+                    DoctorProfile.objects.select_for_update()
+                    .filter(id=doc_id, is_active=True)
+                    .first()
+                )
+                if not doc:
+                    raise ValueError(f"Doctor with ID {doc_id} not found or is inactive.")
+                locked_doctors[doc_id] = doc
+
+            target_doctor = locked_doctors[target_doc_id]
+
+            # 2. Acquire row lock on the Appointment record (Level 2 in hierarchy)
             apt = Appointment.objects.select_for_update().filter(id=appointment_id).first()
             if not apt:
                 raise ValueError(f"Appointment with ID {appointment_id} not found.")
 
-            # Authorization Check
+            # Re-fetch and re-validate appointment state after locks are acquired
             AppointmentService._validate_appointment_access(apt, requesting_user_id, user_roles)
 
             if apt.status in ["CANCELLED", "COMPLETED"]:
                 raise ValueError(f"Cannot reschedule an appointment that is already {apt.status}.")
 
-            doctor_id = apt.doctor_id
+            if apt.doctor_id != old_doc_id:
+                raise AppointmentConflictError("Appointment doctor was concurrently modified.")
+
             weekday = new_date.weekday()
 
-            # Verify doctor holiday
-            if DoctorHoliday.objects.filter(doctor_id=doctor_id, holiday_date=new_date).exists():
+            # 3. Verify target doctor holiday
+            if DoctorHoliday.objects.filter(doctor_id=target_doc_id, holiday_date=new_date).exists():
                 raise AppointmentConflictError("The doctor is on holiday on the selected reschedule date.")
 
-            # Verify working schedule
+            # 4. Verify target doctor working schedule
             sched_exists = DoctorSchedule.objects.filter(
-                doctor_id=doctor_id,
+                doctor_id=target_doc_id,
                 weekday=weekday,
                 is_active=True,
                 start_time__lte=new_start_time,
@@ -202,9 +246,9 @@ class AppointmentService:
             if not sched_exists:
                 raise AppointmentConflictError("Selected slot falls outside the doctor's working hours.")
 
-            # Verify break conflict
+            # 5. Verify target doctor break conflict
             break_conflict = DoctorBreak.objects.filter(
-                doctor_id=doctor_id,
+                doctor_id=target_doc_id,
                 is_active=True,
                 start_time__lt=new_end_time,
                 end_time__gt=new_start_time
@@ -212,11 +256,23 @@ class AppointmentService:
             if break_conflict:
                 raise AppointmentConflictError("Selected slot overlaps with a scheduled doctor break.")
 
-            # Verify double-booking against other active appointments
+            # 6. Verify target doctor unavailable periods
+            start_dt = timezone.make_aware(datetime.combine(new_date, new_start_time))
+            end_dt = timezone.make_aware(datetime.combine(new_date, new_end_time))
+            unavail_conflict = DoctorUnavailablePeriod.objects.filter(
+                doctor_id=target_doc_id,
+                start_datetime__lt=end_dt,
+                end_datetime__gt=start_dt
+            ).exists()
+            if unavail_conflict:
+                raise AppointmentConflictError("The doctor has declared an unavailable period during this time.")
+
+            # 7. DOUBLE-BOOKING CHECK on destination slot:
+            # Revalidate the destination slot availability, excluding the appointment being rescheduled
             overlap = (
                 Appointment.objects.select_for_update()
                 .filter(
-                    doctor_id=doctor_id,
+                    doctor_id=target_doc_id,
                     appointment_date=new_date,
                     status__in=["CONFIRMED", "PENDING"],
                     start_time__lt=new_end_time,
@@ -228,6 +284,24 @@ class AppointmentService:
             if overlap:
                 raise AppointmentConflictError("The new slot is already booked by another appointment.")
 
+            # 8. Check patient conflict:
+            patient_overlap = (
+                Appointment.objects.filter(
+                    patient_id=apt.patient_id,
+                    appointment_date=new_date,
+                    status__in=["CONFIRMED", "PENDING"],
+                    start_time__lt=new_end_time,
+                    end_time__gt=new_start_time
+                )
+                .exclude(id=apt.id)
+                .exists()
+            )
+            if patient_overlap:
+                raise ValueError("Patient already has an active appointment scheduled during this time window.")
+
+            # 9. Update appointment
+            if target_doc_id != apt.doctor_id:
+                apt.doctor = target_doctor
             apt.appointment_date = new_date
             apt.start_time = new_start_time
             apt.end_time = new_end_time
@@ -243,15 +317,34 @@ class AppointmentService:
         requesting_user_id: int,
         user_roles: List[str]
     ) -> Dict[str, Any]:
-        """Cancels an appointment, immediately releasing the slot for others to book."""
-        from apps.core.models import Appointment
+        """
+        Cancels an appointment, immediately releasing the slot for others to book.
+        Acquires DoctorProfile lock followed by Appointment lock to maintain uniform
+        lock ordering hierarchy across all appointment lifecycle operations.
+        """
+        from apps.core.models import Appointment, DoctorProfile
 
         with transaction.atomic():
+            probe = Appointment.objects.filter(id=appointment_id).first()
+            if not probe:
+                raise ValueError(f"Appointment with ID {appointment_id} not found.")
+
+            # Validate initial access
+            AppointmentService._validate_appointment_access(probe, requesting_user_id, user_roles)
+
+            # 1. Acquire DoctorProfile lock first to maintain strict lock hierarchy (DoctorProfile -> Appointment)
+            doctor = (
+                DoctorProfile.objects.select_for_update()
+                .filter(id=probe.doctor_id, is_active=True)
+                .first()
+            )
+
+            # 2. Acquire Appointment lock
             apt = Appointment.objects.select_for_update().filter(id=appointment_id).first()
             if not apt:
                 raise ValueError(f"Appointment with ID {appointment_id} not found.")
 
-            # Authorization Check
+            # Re-fetch and re-validate appointment state after locks are acquired
             AppointmentService._validate_appointment_access(apt, requesting_user_id, user_roles)
 
             if apt.status == "CANCELLED":
