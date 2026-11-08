@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}My Appointments | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">My Hospital Appointments</h1>
+            <p class="card-subtitle">View upcoming consultations, schedule new appointments, or manage existing bookings.</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="/patient/appointments/book/" class="btn btn-primary">+ Book Appointment</a>
+            <a href="/patient/dashboard/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Upcoming Appointments Section -->
+    <h3 style="font-size: 1.2rem; color: var(--secondary); margin-bottom: 1rem;">Upcoming Appointments ({{ upcoming_appointments|length }})</h3>
+    {% if upcoming_appointments %}
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
+            {% for apt in upcoming_appointments %}
+                <div style="border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem; background: white; border-top: 4px solid var(--primary); display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                            <div>
+                                <h4 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.2rem;">{{ apt.doctor_name }}</h4>
+                                <span style="font-size: 0.85rem; color: var(--primary); font-weight: 600;">{{ apt.department_name }}</span>
+                            </div>
+                            <div>
+                                {% if apt.status == "CONFIRMED" %}
+                                    <span style="background: #ecfdf5; color: #059669; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Confirmed</span>
+                                {% else %}
+                                    <span style="background: #eff6ff; color: #2563eb; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">{{ apt.status }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div style="background: var(--bg-body); border-radius: var(--radius-sm); padding: 0.75rem; margin: 0.75rem 0; font-size: 0.9rem;">
+                            <div style="font-weight: 600; color: var(--secondary); margin-bottom: 0.25rem;">
+                                📅 {{ apt.appointment_date }} &bull; 🕒 {{ apt.start_time }} &ndash; {{ apt.end_time }}
+                            </div>
+                            <div style="color: var(--text-muted); font-size: 0.85rem;">
+                                Mode: <strong>{% if apt.appointment_type == "TELEHEALTH" %}📹 Telehealth Video{% else %}🏥 In-Person{% endif %}</strong>
+                            </div>
+                        </div>
+
+                        {% if apt.reason_for_visit %}
+                            <p style="font-size: 0.85rem; color: var(--text-color); margin-bottom: 1rem; line-height: 1.4;">
+                                <strong>Reason:</strong> {{ apt.reason_for_visit }}
+                            </p>
+                        {% endif %}
+                    </div>
+
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; display: flex; justify-content: flex-end; gap: 0.5rem;">
+                        <!-- Cancel Appointment Form -->
+                        <form method="POST" action="/patient/appointments/manage/" onsubmit="return confirm('Are you sure you want to cancel this appointment? The slot will be released.');">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="cancel">
+                            <input type="hidden" name="appointment_id" value="{{ apt.id }}">
+                            <input type="hidden" name="reason" value="Cancelled by patient">
+                            <button type="submit" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; color: var(--danger); border-color: var(--danger);">
+                                Cancel Appointment
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div style="text-align: center; padding: 2.5rem 1rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color); margin-bottom: 2.5rem;">
+            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📅</div>
+            <h4 style="font-size: 1rem; color: var(--secondary); margin-bottom: 0.5rem;">No Upcoming Appointments</h4>
+            <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 400px; margin: 0 auto 1.5rem auto;">
+                You do not currently have any scheduled visits. Browse our specialists to schedule your next appointment.
+            </p>
+            <a href="/patient/appointments/book/" class="btn btn-primary">+ Book an Appointment</a>
+        </div>
+    {% endif %}
+
+    <!-- Past & Cancelled Appointments Section -->
+    <h3 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 1rem;">Past Consultations & Cancellations</h3>
+    {% if past_appointments %}
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                <thead>
+                    <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                        <th style="padding: 0.75rem 1rem;">Date</th>
+                        <th style="padding: 0.75rem 1rem;">Time</th>
+                        <th style="padding: 0.75rem 1rem;">Doctor</th>
+                        <th style="padding: 0.75rem 1rem;">Department</th>
+                        <th style="padding: 0.75rem 1rem;">Type</th>
+                        <th style="padding: 0.75rem 1rem;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for apt in past_appointments %}
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 0.75rem 1rem;">{{ apt.appointment_date }}</td>
+                            <td style="padding: 0.75rem 1rem;">{{ apt.start_time }} &ndash; {{ apt.end_time }}</td>
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">{{ apt.doctor_name }}</td>
+                            <td style="padding: 0.75rem 1rem;">{{ apt.department_name }}</td>
+                            <td style="padding: 0.75rem 1rem;">
+                                {% if apt.appointment_type == "TELEHEALTH" %}📹 Video{% else %}🏥 In-Person{% endif %}
+                            </td>
+                            <td style="padding: 0.75rem 1rem;">
+                                {% if apt.status == "COMPLETED" %}
+                                    <span style="background: #ecfdf5; color: #059669; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Completed</span>
+                                {% elif apt.status == "CANCELLED" %}
+                                    <span style="background: #fef2f2; color: #dc2626; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Cancelled</span>
+                                {% else %}
+                                    <span style="background: var(--bg-body); color: var(--text-muted); font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">{{ apt.status }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p style="color: var(--text-muted); font-size: 0.9rem;">No previous appointment history.</p>
+    {% endif %}
+</div>
+{% endblock %}

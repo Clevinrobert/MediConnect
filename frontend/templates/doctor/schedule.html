@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Availability & Working Hours | MediConnect Doctor{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Doctor Working Hours & Scheduling</h1>
+            <p class="card-subtitle">Configure weekly working shifts, lunch breaks, and holiday leaves for online patient booking.</p>
+        </div>
+        <a href="/doctor/dashboard/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">&larr; Back to Dashboard</a>
+    </div>
+
+    <!-- Forms Row -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+        <!-- Add Working Shift -->
+        <div style="background: var(--bg-body); padding: 1.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+            <h3 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 1rem;">+ Add Working Shift</h3>
+            <form method="POST" action="/doctor/schedule/">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_schedule">
+
+                <div class="form-group">
+                    <label class="form-label" for="weekday">Day of Week *</label>
+                    <select id="weekday" name="weekday" class="form-control" required>
+                        <option value="0">Monday</option>
+                        <option value="1">Tuesday</option>
+                        <option value="2">Wednesday</option>
+                        <option value="3">Thursday</option>
+                        <option value="4">Friday</option>
+                        <option value="5">Saturday</option>
+                        <option value="6">Sunday</option>
+                    </select>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label" for="start_time">Shift Start *</label>
+                        <input type="time" id="start_time" name="start_time" class="form-control" value="09:00" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="end_time">Shift End *</label>
+                        <input type="time" id="end_time" name="end_time" class="form-control" value="17:00" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="slot_duration">Slot Duration (Minutes)</label>
+                    <select id="slot_duration" name="slot_duration_minutes" class="form-control">
+                        <option value="15">15 Minutes</option>
+                        <option value="20">20 Minutes</option>
+                        <option value="30" selected>30 Minutes (Recommended)</option>
+                        <option value="45">45 Minutes</option>
+                        <option value="60">60 Minutes</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Add Working Shift</button>
+            </form>
+        </div>
+
+        <!-- Add Break -->
+        <div style="background: var(--bg-body); padding: 1.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+            <h3 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 1rem;">+ Add Scheduled Break</h3>
+            <form method="POST" action="/doctor/schedule/">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_break">
+
+                <div class="form-group">
+                    <label class="form-label" for="break_desc">Description</label>
+                    <input type="text" id="break_desc" name="description" class="form-control" value="Lunch Break" required>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label" for="b_start">Break Start *</label>
+                        <input type="time" id="b_start" name="start_time" class="form-control" value="13:00" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="b_end">Break End *</label>
+                        <input type="time" id="b_end" name="end_time" class="form-control" value="14:00" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="b_day">Applicable Day</label>
+                    <select id="b_day" name="weekday" class="form-control">
+                        <option value="">Every Active Day (Mon-Sun)</option>
+                        <option value="0">Monday Only</option>
+                        <option value="1">Tuesday Only</option>
+                        <option value="2">Wednesday Only</option>
+                        <option value="3">Thursday Only</option>
+                        <option value="4">Friday Only</option>
+                        <option value="5">Saturday Only</option>
+                        <option value="6">Sunday Only</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Add Break</button>
+            </form>
+        </div>
+
+        <!-- Add Holiday -->
+        <div style="background: var(--bg-body); padding: 1.5rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+            <h3 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 1rem;">+ Declare Holiday / Day Off</h3>
+            <form method="POST" action="/doctor/schedule/">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_holiday">
+
+                <div class="form-group">
+                    <label class="form-label" for="h_date">Holiday Date *</label>
+                    <input type="date" id="h_date" name="holiday_date" class="form-control" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="h_desc">Reason / Description</label>
+                    <input type="text" id="h_desc" name="description" class="form-control" placeholder="Annual Leave, Conference, etc.">
+                </div>
+
+                <button type="submit" class="btn btn-outline btn-block" style="margin-top: 1.75rem;">Register Holiday</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Active Schedules Table -->
+    <h3 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem;">Current Weekly Shifts</h3>
+    {% if schedules %}
+        <div style="overflow-x: auto; margin-bottom: 2rem;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                <thead>
+                    <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                        <th style="padding: 0.75rem 1rem;">Day of Week</th>
+                        <th style="padding: 0.75rem 1rem;">Working Hours</th>
+                        <th style="padding: 0.75rem 1rem;">Slot Length</th>
+                        <th style="padding: 0.75rem 1rem;">Status</th>
+                        <th style="padding: 0.75rem 1rem; text-align: right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in schedules %}
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">{{ s.weekday_name }}</td>
+                            <td style="padding: 0.75rem 1rem;">{{ s.start_time }} &ndash; {{ s.end_time }}</td>
+                            <td style="padding: 0.75rem 1rem;">{{ s.slot_duration_minutes }} mins</td>
+                            <td style="padding: 0.75rem 1rem;">
+                                <span style="background: #ecfdf5; color: #059669; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Active</span>
+                            </td>
+                            <td style="padding: 0.75rem 1rem; text-align: right;">
+                                <form method="POST" action="/doctor/schedule/" style="display: inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete_schedule">
+                                    <input type="hidden" name="schedule_id" value="{{ s.id }}">
+                                    <button type="submit" class="btn btn-outline" style="padding: 0.25rem 0.6rem; font-size: 0.8rem; color: var(--danger); border-color: var(--danger);">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 2rem;">No working shifts configured yet. Add your working hours above so patients can book appointments.</p>
+    {% endif %}
+
+    <!-- Breaks Table -->
+    <h3 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem;">Scheduled Breaks</h3>
+    {% if breaks %}
+        <div style="overflow-x: auto; margin-bottom: 2rem;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                <thead>
+                    <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                        <th style="padding: 0.75rem 1rem;">Description</th>
+                        <th style="padding: 0.75rem 1rem;">Break Window</th>
+                        <th style="padding: 0.75rem 1rem; text-align: right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in breaks %}
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">{{ b.description }}</td>
+                            <td style="padding: 0.75rem 1rem;">{{ b.start_time }} &ndash; {{ b.end_time }}</td>
+                            <td style="padding: 0.75rem 1rem; text-align: right;">
+                                <form method="POST" action="/doctor/schedule/" style="display: inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete_break">
+                                    <input type="hidden" name="break_id" value="{{ b.id }}">
+                                    <button type="submit" class="btn btn-outline" style="padding: 0.25rem 0.6rem; font-size: 0.8rem; color: var(--danger); border-color: var(--danger);">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 2rem;">No breaks registered.</p>
+    {% endif %}
+
+    <!-- Holidays -->
+    <h3 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem;">Upcoming Holidays & Leave</h3>
+    {% if holidays %}
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.5rem;">
+            {% for h in holidays %}
+                <div style="border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.6rem 1rem; background: var(--bg-body); display: flex; align-items: center; gap: 1rem;">
+                    <div>
+                        <strong>{{ h.holiday_date }}</strong>: <span style="color: var(--text-muted);">{{ h.description }}</span>
+                    </div>
+                    <form method="POST" action="/doctor/schedule/" style="display: inline;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete_holiday">
+                        <input type="hidden" name="holiday_id" value="{{ h.id }}">
+                        <button type="submit" style="background: none; border: none; color: var(--danger); cursor: pointer; font-size: 1rem;">&times;</button>
+                    </form>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p style="color: var(--text-muted); font-size: 0.9rem;">No holidays or leave days registered.</p>
+    {% endif %}
+</div>
+{% endblock %}

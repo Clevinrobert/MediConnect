@@ -1,0 +1,129 @@
+"""
+Profile and Clinical Entity Schemas
+Pydantic data contracts for Departments, Specialities, Doctor Profiles,
+Patient Profiles, and Staff Profiles.
+"""
+
+from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, EmailStr, Field
+
+
+# -----------------------------------------------------------------------------
+# Department & Speciality Schemas
+# -----------------------------------------------------------------------------
+class SpecialitySchema(BaseModel):
+    id: int
+    name: str
+    code: str
+    department_id: Optional[int] = None
+    department_name: Optional[str] = None
+    department_code: Optional[str] = None
+    description: Optional[str] = ""
+    is_active: bool = True
+
+
+class SpecialityCreateSchema(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    code: str = Field(..., min_length=2, max_length=30)
+    department_id: int
+    description: Optional[str] = ""
+
+
+class DepartmentSchema(BaseModel):
+    id: int
+    name: str
+    code: str
+    description: Optional[str] = ""
+    head_of_department_id: Optional[int] = None
+    head_of_department_name: Optional[str] = None
+    is_active: bool = True
+    speciality_count: int = 0
+    created_at: Optional[str] = None
+
+
+class DepartmentDetailSchema(DepartmentSchema):
+    specialities: List[SpecialitySchema] = []
+
+
+class DepartmentCreateSchema(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    code: str = Field(..., min_length=2, max_length=20)
+    description: Optional[str] = ""
+    head_of_department_id: Optional[int] = None
+
+
+# -----------------------------------------------------------------------------
+# Doctor Profile Schemas
+# -----------------------------------------------------------------------------
+class DoctorPublicSchema(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    email: EmailStr
+    department_id: Optional[int] = None
+    department_name: Optional[str] = None
+    license_number: str
+    consultation_fee: float
+    bio: Optional[str] = ""
+    qualifications: Optional[str] = ""
+    years_of_experience: int = 0
+    is_available_for_telehealth: bool = True
+    is_active: bool = True
+    specialities: List[SpecialitySchema] = []
+
+
+class DoctorProfileUpdateSchema(BaseModel):
+    license_number: Optional[str] = None
+    consultation_fee: Optional[float] = None
+    bio: Optional[str] = None
+    qualifications: Optional[str] = None
+    years_of_experience: Optional[int] = None
+    is_available_for_telehealth: Optional[bool] = None
+    department_id: Optional[int] = None
+    speciality_ids: Optional[List[int]] = None
+
+
+# -----------------------------------------------------------------------------
+# Patient Profile Schemas
+# -----------------------------------------------------------------------------
+class PatientProfileSchema(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    email: EmailStr
+    phone: Optional[str] = ""
+    date_of_birth: Optional[str] = None
+    gender: Optional[str] = ""
+    blood_group: Optional[str] = "UNKNOWN"
+    emergency_contact_name: Optional[str] = ""
+    emergency_contact_phone: Optional[str] = ""
+    address: Optional[str] = ""
+    medical_history_summary: Optional[str] = ""
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class PatientProfileUpdateSchema(BaseModel):
+    phone: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    gender: Optional[str] = None
+    blood_group: Optional[str] = None
+    emergency_contact_name: Optional[str] = None
+    emergency_contact_phone: Optional[str] = None
+    address: Optional[str] = None
+    medical_history_summary: Optional[str] = None
+
+
+# -----------------------------------------------------------------------------
+# Receptionist Profile Schemas
+# -----------------------------------------------------------------------------
+class ReceptionistProfileSchema(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    email: EmailStr
+    staff_id: str
+    desk_location: Optional[str] = ""
+    shift_details: Optional[str] = ""
+    created_at: Optional[str] = None
+

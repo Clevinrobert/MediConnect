@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Hospital Administration Portal | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Hospital Administrator Portal</h1>
+            <p class="card-subtitle">Administrator: <strong>{{ user.username }}</strong> &bull; MediConnect Central Operations Hub</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <a href="/admin/appointments/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">All Appointments</a>
+            <a href="/admin/departments/" class="btn btn-primary" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Departments &amp; Specialities</a>
+            <span class="role-badge badge-admin">System Administrator</span>
+        </div>
+    </div>
+
+    <!-- Section 1: Facility Infrastructure & Accounts Metrics -->
+    <div style="margin-bottom: 2rem;">
+        <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+            <span>🏥</span>
+            <span>Hospital Infrastructure &amp; User Accounts</span>
+        </h2>
+        <div class="dashboard-grid">
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">👥</div>
+                <div>
+                    <div class="stat-val">{{ total_patients }}</div>
+                    <div class="stat-label">Registered Patients</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">🩺</div>
+                <div>
+                    <div class="stat-val">{{ active_doctors }}</div>
+                    <div class="stat-label">Active Verified Doctors</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #fef3c7; color: #d97706;">🏢</div>
+                <div>
+                    <div class="stat-val">{{ departments_count }}</div>
+                    <div class="stat-label">Clinical Departments</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #f3e8ff; color: #7e22ce;">🔬</div>
+                <div>
+                    <div class="stat-val">{{ specialities_count }}</div>
+                    <div class="stat-label">Medical Specialities</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #f1f5f9; color: #475569;">🔑</div>
+                <div>
+                    <div class="stat-val">{{ total_users }}</div>
+                    <div class="stat-label">Total System Users</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Hospital-Wide Appointment Operations Breakdown -->
+    <div style="margin-bottom: 2rem;">
+        <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
+            <span>📅</span>
+            <span>Appointment Operations &amp; Capacity</span>
+        </h2>
+        <div class="dashboard-grid">
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">⚡</div>
+                <div>
+                    <div class="stat-val">{{ todays_appointments }}</div>
+                    <div class="stat-label">Today's Appointments</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #eff6ff; color: #2563eb;">📆</div>
+                <div>
+                    <div class="stat-val">{{ upcoming_appointments }}</div>
+                    <div class="stat-label">Upcoming Scheduled</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✅</div>
+                <div>
+                    <div class="stat-val">{{ completed_appointments }}</div>
+                    <div class="stat-label">Completed Consultations</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #fee2e2; color: #dc2626;">❌</div>
+                <div>
+                    <div class="stat-val">{{ cancelled_appointments }}</div>
+                    <div class="stat-label">Cancelled / Missed</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: #fef3c7; color: #b45309;">⏳</div>
+                <div>
+                    <div class="stat-val">{{ pending_appointments }}</div>
+                    <div class="stat-label">Pending Triage</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 3: Recent Operational Appointments Oversight -->
+    <div style="margin-bottom: 2.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
+            <h2 style="font-size: 1.15rem; color: var(--secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                <span>📋</span>
+                <span>Recent Operational Appointments</span>
+            </h2>
+            <a href="/admin/appointments/" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.825rem;">View All Master Appointments &rarr;</a>
+        </div>
+
+        {% if recent_appointments %}
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <thead>
+                        <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                            <th style="padding: 0.75rem 1rem;">ID</th>
+                            <th style="padding: 0.75rem 1rem;">Schedule</th>
+                            <th style="padding: 0.75rem 1rem;">Patient</th>
+                            <th style="padding: 0.75rem 1rem;">Doctor</th>
+                            <th style="padding: 0.75rem 1rem;">Department</th>
+                            <th style="padding: 0.75rem 1rem;">Type</th>
+                            <th style="padding: 0.75rem 1rem;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for apt in recent_appointments %}
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem 1rem; font-family: monospace; font-weight: 600;">#{{ apt.id }}</td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    <strong>{{ apt.appointment_date }}</strong><br>
+                                    <small style="color: var(--text-muted);">{{ apt.start_time }} &ndash; {{ apt.end_time }}</small>
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">{{ apt.patient_name }}</td>
+                                <td style="padding: 0.75rem 1rem;">{{ apt.doctor_name }}</td>
+                                <td style="padding: 0.75rem 1rem;">{{ apt.department_name }}</td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {% if apt.appointment_type == "TELEHEALTH" %}📹 Telehealth{% else %}🏥 In-Person{% endif %}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {% if apt.status == "CONFIRMED" %}
+                                        <span class="role-badge badge-confirmed">Confirmed</span>
+                                    {% elif apt.status == "COMPLETED" %}
+                                        <span class="role-badge badge-completed">Completed</span>
+                                    {% elif apt.status == "CANCELLED" %}
+                                        <span class="role-badge badge-cancelled">Cancelled</span>
+                                    {% elif apt.status == "IN_PROGRESS" %}
+                                        <span class="role-badge badge-in-progress">In Progress</span>
+                                    {% else %}
+                                        <span class="role-badge badge-pending">{{ apt.status }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="empty-state-icon">📋</div>
+                <div class="empty-state-title">No Hospital Appointments Recorded</div>
+                <div class="empty-state-desc">Appointments booked across departments will be monitored here.</div>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Section 4: Operational Management Links -->
+    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem; margin-bottom: 2rem;">
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem; color: var(--secondary);">Hospital Operations Hub</h3>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.25rem;">
+            Central management interface for clinical infrastructure, departments, staff rosters, and operational monitoring:
+        </p>
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+            <a href="/admin/departments/" class="btn btn-primary">Manage Departments &amp; Specialities</a>
+            <a href="/admin/appointments/" class="btn btn-outline">Master Appointment Oversight</a>
+            <a href="/doctors/" class="btn btn-outline">Doctor Directory</a>
+            <a href="/django-admin/" class="btn btn-outline" target="_blank">Django Backoffice</a>
+            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">FastAPI Swagger UI</a>
+        </div>
+    </div>
+
+    <!-- Section 5: System Health & Governance Status -->
+    <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <h4 style="font-size: 0.95rem; color: var(--secondary); margin-bottom: 0.25rem;">System Operational Architecture</h4>
+                <div style="font-size: 0.825rem; color: var(--text-muted);">
+                    Database: <strong>MySQL 8.4.13 LTS (InnoDB)</strong> &bull; Schema Authority: <strong>Django ORM</strong> &bull; Isolation: <strong>RBAC + Clinical Boundary Active</strong>
+                </div>
+            </div>
+            <div>
+                <span class="system-status-indicator">
+                    <span class="status-dot status-dot-active"></span>
+                    <span style="color: #059669;">Operational</span>
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

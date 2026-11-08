@@ -1,0 +1,123 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>{% block title %}MediConnect | Hospital Appointment & Telehealth Platform{% endblock %}</title>
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230284c7'><path d='M19 10.5h-5.5V5c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v5.5H5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5h5.5V19c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5v-5.5H19c.83 0 1.5-.67 1.5-1.5s-.67-1.5-1.5-1.5z'/></svg>">
+    <!-- Main Healthcare Stylesheet -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <!-- Top Navigation Bar -->
+    <header class="navbar">
+        <div class="container nav-container">
+            <a href="/" class="brand">
+                <span class="brand-icon">+</span>
+                <span>Medi<span class="brand-highlight">Connect</span></span>
+            </a>
+
+            <button class="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+
+            <ul class="nav-links">
+                {% if user.is_authenticated %}
+                    {% if "PATIENT" in user.role_names %}
+                        <li><a href="/patient/dashboard/" class="nav-link">Patient Portal</a></li>
+                        <li><a href="/patient/appointments/" class="nav-link">My Appointments</a></li>
+                        <li><a href="/patient/history/" class="nav-link">Medical Records</a></li>
+                        <li><a href="/patient/prescriptions/" class="nav-link">Prescriptions</a></li>
+                        <li><a href="/patient/appointments/book/" class="nav-link">Book Visit</a></li>
+                        <li><a href="/doctors/" class="nav-link">Doctors</a></li>
+                        <li><a href="/patient/profile/" class="nav-link">My Profile</a></li>
+                    {% endif %}
+                    {% if "DOCTOR" in user.role_names %}
+                        <li><a href="/doctor/dashboard/" class="nav-link">Doctor Portal</a></li>
+                        <li><a href="/doctor/schedule/" class="nav-link">My Schedule</a></li>
+                        <li><a href="/doctors/" class="nav-link">Doctor Directory</a></li>
+                        <li><a href="/doctor/profile/" class="nav-link">Doctor Profile</a></li>
+                    {% endif %}
+                    {% if "RECEPTIONIST" in user.role_names %}
+                        <li><a href="/receptionist/dashboard/" class="nav-link">Receptionist Portal</a></li>
+                        <li><a href="/receptionist/appointments/" class="nav-link">Daily Roster</a></li>
+                        <li><a href="/patient/appointments/book/" class="nav-link">Book Patient</a></li>
+                        <li><a href="/doctors/" class="nav-link">Doctor Directory</a></li>
+                        <li><a href="/receptionist/profile/" class="nav-link">Staff Profile</a></li>
+                    {% endif %}
+                    {% if user.is_staff or "ADMIN" in user.role_names %}
+                        <li><a href="/admin/dashboard/" class="nav-link">Hospital Admin</a></li>
+                        <li><a href="/admin/appointments/" class="nav-link">All Appointments</a></li>
+                        <li><a href="/admin/departments/" class="nav-link">Departments</a></li>
+                        <li><a href="/doctors/" class="nav-link">Doctor Directory</a></li>
+                        <li><a href="/django-admin/" class="nav-link" target="_blank">Django Admin</a></li>
+                    {% endif %}
+
+                    <li>
+                        <div class="user-pill">
+                            <span style="font-weight: 600; font-size: 0.9rem;">{{ user.username }}</span>
+                            {% for role in user.role_names %}
+                                <span class="role-badge badge-{{ role|lower }}">{{ role }}</span>
+                            {% endfor %}
+                        </div>
+                    </li>
+                    <li>
+                        <a href="/logout/" class="btn btn-outline" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">Logout</a>
+                    </li>
+                {% else %}
+                    <li><a href="/login/" class="nav-link">Login</a></li>
+                    <li><a href="/register/" class="btn btn-primary" style="padding: 0.5rem 1rem;">Register</a></li>
+                    <li><a href="http://127.0.0.1:8000/docs" class="nav-link" target="_blank" rel="noopener">REST API Docs (Swagger)</a></li>
+                {% endif %}
+            </ul>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main>
+        <div class="container">
+            <!-- Messages / Alerts -->
+            {% if messages %}
+                <div class="alert-container">
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }}">
+                            <span>{{ message }}</span>
+                            <button class="alert-close" aria-label="Dismiss">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container footer-content">
+            <div>
+                <strong>MediConnect</strong> Hospital Appointment & Telehealth Management System
+                <div style="font-size: 0.8rem; margin-top: 0.25rem;">
+                    Agile Architecture Foundation &bull; Django Web + FastAPI REST API + MySQL
+                </div>
+            </div>
+            <div>
+                <a href="http://127.0.0.1:8000/docs" target="_blank" style="color: var(--primary); text-decoration: none; margin-right: 1.25rem;">API Swagger</a>
+                <span>Local LAN / On-Premises Edition</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Main JavaScript -->
+    <script src="{% static 'js/main.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

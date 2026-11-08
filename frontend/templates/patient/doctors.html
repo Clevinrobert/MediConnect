@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Find Doctors & Specialists | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Hospital Medical Directory</h1>
+            <p class="card-subtitle">Browse certified doctors, explore clinical specialities, and check telehealth availability.</p>
+        </div>
+        <div>
+            <span style="font-size: 0.9rem; color: var(--text-muted);">{{ doctors|length }} Doctor(s) Available</span>
+        </div>
+    </div>
+
+    <!-- Filter Form -->
+    <form method="GET" action="/doctors/" style="background: var(--bg-body); padding: 1.25rem; border-radius: var(--radius-sm); margin-bottom: 2rem; border: 1px solid var(--border-color);">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; align-items: flex-end;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="search-input">Search Doctor</label>
+                <input type="text" id="search-input" name="q" class="form-control" placeholder="Name, qualifications..." value="{{ query }}">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="dept-select">Department</label>
+                <select id="dept-select" name="department" class="form-control">
+                    <option value="">All Departments</option>
+                    {% for dept in departments %}
+                        <option value="{{ dept.id }}" {% if selected_department == dept.id|stringformat:"s" %}selected{% endif %}>
+                            {{ dept.name }} ({{ dept.code }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="spec-select">Speciality</label>
+                <select id="spec-select" name="speciality" class="form-control">
+                    <option value="">All Specialities</option>
+                    {% for spec in specialities %}
+                        <option value="{{ spec.id }}" {% if selected_speciality == spec.id|stringformat:"s" %}selected{% endif %}>
+                            {{ spec.name }} ({{ spec.department_code }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0; display: flex; align-items: center; gap: 0.5rem; height: 42px;">
+                <input type="checkbox" id="telehealth" name="telehealth" value="1" {% if telehealth_only %}checked{% endif %}>
+                <label for="telehealth" style="font-size: 0.9rem; font-weight: 500; cursor: pointer;">Telehealth Video Only</label>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem;">
+                <button type="submit" class="btn btn-primary" style="flex: 1;">Filter</button>
+                <a href="/doctors/" class="btn btn-outline" style="padding: 0.6rem 0.9rem;">Reset</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Doctors Grid -->
+    {% if doctors %}
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem;">
+            {% for doc in doctors %}
+                <div style="border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem; background: white; display: flex; flex-direction: column; justify-content: space-between; transition: box-shadow 0.2s;" onmouseover="this.style.boxShadow='var(--shadow-md)'" onmouseout="this.style.boxShadow='none'">
+                    <div>
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+                            <div>
+                                <h3 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.2rem;">Dr. {{ doc.username }}</h3>
+                                <span style="font-size: 0.85rem; color: var(--primary); font-weight: 600;">{{ doc.department_name }}</span>
+                            </div>
+                            {% if doc.is_available_for_telehealth %}
+                                <span style="background: #e0f2fe; color: #0369a1; font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.5rem; border-radius: 9999px;">
+                                    📹 Telehealth
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <p style="font-size: 0.875rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+                            <strong>Qualifications:</strong> {{ doc.qualifications|default:"Certified Medical Practitioner" }}<br>
+                            <strong>Experience:</strong> {{ doc.years_of_experience }} years<br>
+                            <strong>License:</strong> {{ doc.license_number }}
+                        </p>
+
+                        {% if doc.bio %}
+                            <p style="font-size: 0.875rem; color: var(--text-color); margin-bottom: 1rem; line-height: 1.4;">
+                                {{ doc.bio|truncatewords:25 }}
+                            </p>
+                        {% endif %}
+
+                        {% if doc.specialities %}
+                            <div style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem;">
+                                {% for s in doc.specialities %}
+                                    <span style="background: var(--bg-body); border: 1px solid var(--border-color); font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: var(--radius-sm);">
+                                        {{ s.name }}
+                                    </span>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Consultation Fee</span>
+                            <span style="font-weight: 700; color: var(--secondary); font-size: 1.1rem;">${{ doc.consultation_fee|floatformat:2 }}</span>
+                        </div>
+                        {% if "PATIENT" in user.role_names or "RECEPTIONIST" in user.role_names %}
+                            <a href="/patient/dashboard/" class="btn btn-primary" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">Book Slot</a>
+                        {% else %}
+                            <span style="font-size: 0.85rem; color: var(--text-muted);">Verified Staff</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div style="text-align: center; padding: 3rem 1rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+            <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🔍</div>
+            <h3 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 0.5rem;">No Doctors Found</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 450px; margin: 0 auto 1.5rem auto;">
+                No doctors matched your search criteria. Try removing filters or clearing the search query.
+            </p>
+            <a href="/doctors/" class="btn btn-outline">Clear All Filters</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+

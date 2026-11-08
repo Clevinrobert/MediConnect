@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Portal | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Patient Portal Dashboard</h1>
+            <p class="card-subtitle">Welcome, {{ user.username }} &bull; {{ user.email }}</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <a href="/patient/profile/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Edit Health Profile</a>
+            <span class="role-badge badge-patient">Active Patient</span>
+        </div>
+    </div>
+
+    <!-- Health Summary Banner -->
+    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: var(--radius-sm); padding: 1.25rem; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <div style="font-weight: 700; color: #166534; font-size: 1.05rem; margin-bottom: 0.25rem;">
+                Health Profile: {% if profile.blood_group and profile.blood_group != "UNKNOWN" %}Configured (Blood Group: {{ profile.blood_group }}){% else %}Incomplete{% endif %}
+            </div>
+            <div style="color: #15803d; font-size: 0.875rem;">
+                Emergency Contact: {% if profile.emergency_contact_phone %}{{ profile.emergency_contact_name }} ({{ profile.emergency_contact_phone }}){% else %}Not yet provided{% endif %}
+            </div>
+        </div>
+        {% if not profile.blood_group or profile.blood_group == "UNKNOWN" %}
+            <a href="/patient/profile/" class="btn btn-primary" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">Complete Profile</a>
+        {% endif %}
+    </div>
+
+    <!-- Live Metrics Grid -->
+    <div class="dashboard-grid">
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
+            <div>
+                <div class="stat-val">{{ upcoming_count }}</div>
+                <div class="stat-label">Upcoming Appointments</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">📋</div>
+            <div>
+                <div class="stat-val">{{ completed_consultations_count }}</div>
+                <div class="stat-label">Completed Medical Records</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">💊</div>
+            <div>
+                <div class="stat-val">{{ prescriptions_count }}</div>
+                <div class="stat-label">Active Prescriptions</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #f3e8ff; color: #7e22ce;">🏥</div>
+            <div>
+                <div class="stat-val">{{ departments_count }}</div>
+                <div class="stat-label">Hospital Departments</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Clinical &amp; Health Operations</h3>
+        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1.25rem;">
+            Review your personal medical history, view physician summaries, check active medications, or book new visits:
+        </p>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <a href="/patient/history/" class="btn btn-primary">📋 View Medical Records</a>
+            <a href="/patient/prescriptions/" class="btn btn-outline">💊 My Prescriptions</a>
+            <a href="/patient/appointments/book/" class="btn btn-outline">+ Book Doctor Visit</a>
+            <a href="/doctors/" class="btn btn-outline">Hospital Specialists Directory</a>
+            <a href="/patient/profile/" class="btn btn-outline">Edit Health Profile</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

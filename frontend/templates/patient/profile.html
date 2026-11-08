@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}My Health Profile | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 800px; margin: 0 auto;">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Patient Health Profile</h1>
+            <p class="card-subtitle">Manage your personal demographics, emergency contacts, and baseline medical summary.</p>
+        </div>
+        <a href="/patient/dashboard/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">&larr; Back to Dashboard</a>
+    </div>
+
+    <form method="POST" action="/patient/profile/">
+        {% csrf_token %}
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+            <!-- Username (Readonly) -->
+            <div class="form-group">
+                <label class="form-label">Username</label>
+                <input type="text" class="form-control" value="{{ profile.username }}" disabled style="background-color: var(--bg-body);">
+            </div>
+
+            <!-- Email (Readonly) -->
+            <div class="form-group">
+                <label class="form-label">Email Address</label>
+                <input type="email" class="form-control" value="{{ profile.email }}" disabled style="background-color: var(--bg-body);">
+            </div>
+
+            <!-- Contact Phone -->
+            <div class="form-group">
+                <label class="form-label" for="phone">Phone Number</label>
+                <input type="text" id="phone" name="phone" class="form-control" value="{{ profile.phone }}" placeholder="+1-555-0100">
+            </div>
+
+            <!-- Date of Birth -->
+            <div class="form-group">
+                <label class="form-label" for="date_of_birth">Date of Birth</label>
+                <input type="date" id="date_of_birth" name="date_of_birth" class="form-control" value="{{ profile.date_of_birth|default:'' }}">
+            </div>
+
+            <!-- Gender -->
+            <div class="form-group">
+                <label class="form-label" for="gender">Gender</label>
+                <select id="gender" name="gender" class="form-control">
+                    <option value="" {% if not profile.gender %}selected{% endif %}>Select Gender</option>
+                    <option value="MALE" {% if profile.gender == "MALE" %}selected{% endif %}>Male</option>
+                    <option value="FEMALE" {% if profile.gender == "FEMALE" %}selected{% endif %}>Female</option>
+                    <option value="OTHER" {% if profile.gender == "OTHER" %}selected{% endif %}>Other</option>
+                </select>
+            </div>
+
+            <!-- Blood Group -->
+            <div class="form-group">
+                <label class="form-label" for="blood_group">Blood Group</label>
+                <select id="blood_group" name="blood_group" class="form-control">
+                    {% for bg in blood_groups %}
+                        <option value="{{ bg }}" {% if profile.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <h3 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
+            Emergency Contact Information
+        </h3>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+            <div class="form-group">
+                <label class="form-label" for="emergency_contact_name">Emergency Contact Name</label>
+                <input type="text" id="emergency_contact_name" name="emergency_contact_name" class="form-control" value="{{ profile.emergency_contact_name }}" placeholder="e.g. Spouse, Parent, Guardian">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="emergency_contact_phone">Emergency Contact Phone</label>
+                <input type="text" id="emergency_contact_phone" name="emergency_contact_phone" class="form-control" value="{{ profile.emergency_contact_phone }}" placeholder="+1-555-0199">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="address">Residential Address</label>
+            <textarea id="address" name="address" class="form-control" rows="2" placeholder="Full street address, city, and postal code">{{ profile.address }}</textarea>
+        </div>
+
+        <h3 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
+            Clinical Medical History & Allergies
+        </h3>
+
+        <div class="alert alert-info" style="font-size: 0.875rem; margin-bottom: 1rem;">
+            <strong>Confidentiality Notice:</strong> This summary is accessible strictly by your authorized treating physician. Administrative staff and receptionists are denied access under MediConnect clinical privacy policies.
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="medical_history_summary">Allergies & Chronic Medical Conditions</label>
+            <textarea id="medical_history_summary" name="medical_history_summary" class="form-control" rows="3" placeholder="List any known drug allergies (e.g., penicillin), food allergies, chronic conditions (e.g., asthma, hypertension), or past surgeries.">{{ profile.medical_history_summary }}</textarea>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 1.5rem;">
+            <a href="/patient/dashboard/" class="btn btn-outline">Cancel</a>
+            <button type="submit" class="btn btn-primary">Save Profile Changes</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
