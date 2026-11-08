@@ -159,6 +159,17 @@ STATIC_ROOT = PROJECT_ROOT / "staticfiles"
 MEDIA_URL = "/storage/"
 MEDIA_ROOT = PROJECT_ROOT / "storage"
 
+# Protected Document Storage (Outside Public Media / Static Directories)
+MEDICONNECT_DOCUMENT_ROOT = Path(
+    os.environ.get("MEDICONNECT_DOCUMENT_ROOT", str(PROJECT_ROOT / "protected_documents" / "prescriptions"))
+)
+
+# Hospital / Healthcare Facility Identity Configuration
+HOSPITAL_NAME = os.environ.get("MEDICONNECT_HOSPITAL_NAME", "MediConnect General Hospital")
+HOSPITAL_ADDRESS = os.environ.get("MEDICONNECT_HOSPITAL_ADDRESS", "100 Healthcare Boulevard, Suite 400, Metro City, MC 90210")
+HOSPITAL_PHONE = os.environ.get("MEDICONNECT_HOSPITAL_PHONE", "+1 (800) 555-MEDI")
+HOSPITAL_EMAIL = os.environ.get("MEDICONNECT_HOSPITAL_EMAIL", "prescriptions@mediconnect.health")
+
 # Default primary key field type
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

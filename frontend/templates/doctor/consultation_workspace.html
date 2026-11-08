@@ -1,0 +1,573 @@
+{% extends "base.html" %}
+
+{% block title %}Clinical Consultation Workspace | Dr. {{ user.username }}{% endblock %}
+
+{% block content %}
+<div class="workspace-container">
+    <!-- Top Action Bar -->
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+        <div>
+            <a href="/doctor/dashboard/" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; margin-bottom: 0.5rem;">
+                &larr; Back to Doctor Dashboard
+            </a>
+            <h1 style="font-size: 1.6rem; color: var(--secondary); margin: 0;">
+                Clinical Consultation Workspace
+            </h1>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.2rem;">
+                Encounter #{{ appointment.id }} &bull; Treating Physician: <strong>Dr. {{ appointment.doctor.user.username }}</strong> &bull; {{ appointment.doctor.department.name|default:"General Medicine" }}
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; align-items: center;">
+            {% if is_completed %}
+                <span class="role-badge badge-doctor" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">
+                    ✅ Consultation Completed
+                </span>
+            {% elif is_in_progress %}
+                <span class="role-badge" style="background: #fef3c7; color: #92400e; padding: 0.4rem 0.8rem; font-size: 0.85rem;">
+                    ⚡ Consultation In Progress
+                </span>
+            {% elif can_start %}
+                <span class="role-badge badge-patient" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">
+                    📅 Ready to Start
+                </span>
+            {% else %}
+                <span class="role-badge" style="background: #fee2e2; color: #991b1b; padding: 0.4rem 0.8rem; font-size: 0.85rem;">
+                    {{ appointment.status }}
+                </span>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Section A: Patient Demographics & Clinical Profile Banner -->
+    <div class="card" style="margin-bottom: 1.5rem; background: #ffffff; border: 1px solid var(--border-color); border-top: 4px solid var(--primary); padding: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+            <div>
+                <span style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary); font-weight: 700;">Patient Profile</span>
+                <h2 style="font-size: 1.4rem; color: var(--secondary); margin: 0.2rem 0;">
+                    {{ patient.user.username }}
+                </h2>
+                <div style="color: var(--text-muted); font-size: 0.875rem;">
+                    Hospital Patient ID: <strong>#{{ patient.id }}</strong> &bull; Email: <strong>{{ patient.user.email }}</strong> &bull; Phone: <strong>{{ patient.user.phone|default:"Not registered" }}</strong>
+                </div>
+            </div>
+
+            <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem 1.25rem; font-size: 0.875rem; min-width: 280px;">
+                <div style="font-weight: 600; color: var(--secondary); margin-bottom: 0.25rem;">
+                    📅 {{ appointment.appointment_date }} &bull; 🕒 {{ appointment.start_time|time:"H:i" }} &ndash; {{ appointment.end_time|time:"H:i" }}
+                </div>
+                <div style="color: var(--text-muted);">
+                    Mode: <strong>{% if appointment.appointment_type == "TELEHEALTH" %}📹 Telehealth Video{% else %}🏥 In-Person{% endif %}</strong>
+                </div>
+                <div style="color: var(--text-muted); margin-top: 0.2rem;">
+                    Reason: <em>{{ appointment.reason_for_visit|default:"Routine clinical visit" }}</em>
+                </div>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; border-top: 1px solid var(--border-color); padding-top: 1rem; font-size: 0.9rem;">
+            <div>
+                <span style="color: var(--text-muted); font-size: 0.8rem; display: block;">Age / Date of Birth:</span>
+                <strong>
+                    {% if patient_age %}{{ patient_age }} yrs{% else %}Unknown{% endif %}
+                    {% if patient.date_of_birth %}<span style="font-weight: normal; color: var(--text-muted); font-size: 0.8rem;">({{ patient.date_of_birth }})</span>{% endif %}
+                </strong>
+            </div>
+
+            <div>
+                <span style="color: var(--text-muted); font-size: 0.8rem; display: block;">Gender:</span>
+                <strong>{{ patient.gender|default:"Not specified" }}</strong>
+            </div>
+
+            <div>
+                <span style="color: var(--text-muted); font-size: 0.8rem; display: block;">Blood Group:</span>
+                <strong>{{ patient.blood_group|default:"UNKNOWN" }}</strong>
+            </div>
+
+            <div>
+                <span style="color: var(--text-muted); font-size: 0.8rem; display: block;">Emergency Contact:</span>
+                <strong>{{ patient.emergency_contact_name|default:"Not registered" }}</strong>
+                {% if patient.emergency_contact_phone %}
+                    <span style="color: var(--text-muted); font-size: 0.8rem;">({{ patient.emergency_contact_phone }})</span>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if patient.medical_history_summary %}
+            <div style="margin-top: 1rem; background: #fffbeb; border: 1px solid #fef3c7; border-left: 4px solid #f59e0b; border-radius: var(--radius-sm); padding: 0.75rem 1rem; font-size: 0.875rem;">
+                <strong style="color: #92400e;">⚠️ Patient Baseline Allergies &amp; Chronic History:</strong>
+                <p style="color: #78350f; margin: 0.25rem 0 0 0;">{{ patient.medical_history_summary }}</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Section: Unstarted Consultation Encounter -->
+    {% if can_start %}
+        <div class="card" style="text-align: center; padding: 3rem 1.5rem; background: white; border: 1px solid var(--border-color);">
+            <div style="font-size: 3rem; margin-bottom: 1rem;">🩺</div>
+            <h2 style="font-size: 1.4rem; color: var(--secondary); margin-bottom: 0.5rem;">
+                Ready to Begin Consultation Encounter
+            </h2>
+            <p style="color: var(--text-muted); max-width: 550px; margin: 0 auto 1.75rem auto; font-size: 0.95rem;">
+                Clicking below will initiate the formal clinical encounter for <strong>{{ patient.user.username }}</strong>.
+                The appointment status will transition to <strong>IN_PROGRESS</strong>, enabling real-time clinical note documentation and electronic prescription drafting.
+            </p>
+            <form method="POST" action="/doctor/consultation/{{ appointment.id }}/">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="start">
+                <button type="submit" class="btn btn-primary" style="padding: 0.75rem 2rem; font-size: 1.05rem;">
+                    🚀 Start Consultation Encounter
+                </button>
+            </form>
+        </div>
+    {% endif %}
+
+    <!-- Section B & C & D: Active Consultation Workspace (IN_PROGRESS) -->
+    {% if is_in_progress %}
+        <div style="display: grid; grid-template-columns: 1fr; gap: 1.5rem;">
+            <!-- Clinical Documentation Form -->
+            <div class="card" style="background: white; border: 1px solid var(--border-color);">
+                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+                    <div>
+                        <h2 class="card-title" style="font-size: 1.25rem;">Clinical Documentation</h2>
+                        <p class="card-subtitle">Document medical findings, examination notes, diagnostic assessment, and therapeutic recommendations.</p>
+                    </div>
+                    <span style="font-size: 0.8rem; color: var(--text-muted);">
+                        Started at: {{ consultation.started_at|date:"M d, Y H:i" }}
+                    </span>
+                </div>
+
+                <form method="POST" action="/doctor/consultation/{{ appointment.id }}/" id="consultationForm">
+                    {% csrf_token %}
+
+                    <div class="form-group">
+                        <label class="form-label" for="{{ doc_form.chief_complaint.id_for_label }}">
+                            {{ doc_form.chief_complaint.label }}
+                        </label>
+                        {{ doc_form.chief_complaint }}
+                        <div class="form-help">{{ doc_form.chief_complaint.help_text }}</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="{{ doc_form.examination_notes.id_for_label }}">
+                            {{ doc_form.examination_notes.label }}
+                        </label>
+                        {{ doc_form.examination_notes }}
+                        <div class="form-help">{{ doc_form.examination_notes.help_text }}</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="{{ doc_form.diagnosis.id_for_label }}">
+                            {{ doc_form.diagnosis.label }}
+                        </label>
+                        {{ doc_form.diagnosis }}
+                        <div class="form-help">{{ doc_form.diagnosis.help_text }}</div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="{{ doc_form.treatment_plan.id_for_label }}">
+                            {{ doc_form.treatment_plan.label }}
+                        </label>
+                        {{ doc_form.treatment_plan }}
+                        <div class="form-help">{{ doc_form.treatment_plan.help_text }}</div>
+                    </div>
+
+                    <!-- Embedded Prescription Drafting Section -->
+                    <div style="border-top: 2px solid var(--border-color); padding-top: 1.5rem; margin-top: 2rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
+                            <div>
+                                <h3 style="font-size: 1.15rem; color: var(--secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                                    <span>💊</span>
+                                    <span>Electronic Prescription Drafting</span>
+                                </h3>
+                                <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
+                                    Add medication line-items with strength, dosage, route, frequency, and duration.
+                                </p>
+                            </div>
+                            {% if draft_prescription %}
+                                <span class="role-badge" style="background: #e0f2fe; color: #0284c7;">
+                                    Draft #{{ draft_prescription.prescription_number }}
+                                </span>
+                            {% endif %}
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="rx_clinical_notes">General Medication Instructions / Precautions</label>
+                            <textarea name="clinical_notes" id="rx_clinical_notes" class="form-control" rows="2" placeholder="e.g. Take with plenty of fluids; avoid alcohol during course...">{% if draft_prescription %}{{ draft_prescription.clinical_notes }}{% endif %}</textarea>
+                            <div class="form-help">General dietary warnings or patient advice regarding the prescribed regimen.</div>
+                        </div>
+
+                        <!-- Medication Table -->
+                        <div style="overflow-x: auto; margin-bottom: 1rem;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;" id="medicationTable">
+                                <thead>
+                                    <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                                        <th style="padding: 0.6rem; min-width: 160px;">Medication Name *</th>
+                                        <th style="padding: 0.6rem; min-width: 90px;">Strength</th>
+                                        <th style="padding: 0.6rem; min-width: 90px;">Dosage *</th>
+                                        <th style="padding: 0.6rem; min-width: 110px;">Route</th>
+                                        <th style="padding: 0.6rem; min-width: 110px;">Frequency *</th>
+                                        <th style="padding: 0.6rem; min-width: 90px;">Duration *</th>
+                                        <th style="padding: 0.6rem; min-width: 80px;">Qty *</th>
+                                        <th style="padding: 0.6rem; min-width: 140px;">Instructions</th>
+                                        <th style="padding: 0.6rem; width: 40px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="medicationItemsContainer">
+                                    {% if draft_prescription and draft_prescription.items.all %}
+                                        {% for item in draft_prescription.items.all %}
+                                            <tr class="medication-row" style="border-bottom: 1px solid var(--border-color);">
+                                                <td style="padding: 0.4rem;"><input type="text" name="medication_name[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" value="{{ item.medication_name }}" placeholder="e.g. Amoxicillin" required></td>
+                                                <td style="padding: 0.4rem;"><input type="text" name="strength[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" value="{{ item.strength }}" placeholder="500mg"></td>
+                                                <td style="padding: 0.4rem;"><input type="text" name="dosage[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" value="{{ item.dosage }}" placeholder="1 cap" required></td>
+                                                <td style="padding: 0.4rem;">
+                                                    <select name="route[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;">
+                                                        <option value="Oral" {% if item.route == "Oral" %}selected{% endif %}>Oral</option>
+                                                        <option value="Topical" {% if item.route == "Topical" %}selected{% endif %}>Topical</option>
+                                                        <option value="Intravenous" {% if item.route == "Intravenous" %}selected{% endif %}>Intravenous</option>
+                                                        <option value="Intramuscular" {% if item.route == "Intramuscular" %}selected{% endif %}>Intramuscular</option>
+                                                        <option value="Inhalation" {% if item.route == "Inhalation" %}selected{% endif %}>Inhalation</option>
+                                                        <option value="Sublingual" {% if item.route == "Sublingual" %}selected{% endif %}>Sublingual</option>
+                                                        <option value="Ophthalmic" {% if item.route == "Ophthalmic" %}selected{% endif %}>Ophthalmic</option>
+                                                        <option value="Other" {% if item.route == "Other" %}selected{% endif %}>Other</option>
+                                                    </select>
+                                                </td>
+                                                <td style="padding: 0.4rem;"><input type="text" name="frequency[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" value="{{ item.frequency }}" placeholder="TDS (3x daily)" required></td>
+                                                <td style="padding: 0.4rem;"><input type="text" name="duration[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" value="{{ item.duration }}" placeholder="7 days" required></td>
+                                                <td style="padding: 0.4rem;"><input type="text" name="quantity[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" value="{{ item.quantity }}" placeholder="21 caps" required></td>
+                                                <td style="padding: 0.4rem;"><input type="text" name="instructions[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" value="{{ item.instructions }}" placeholder="After food"></td>
+                                                <td style="padding: 0.4rem; text-align: center;">
+                                                    <button type="button" class="btn btn-outline remove-row-btn" style="padding: 0.25rem 0.5rem; font-size: 0.85rem; color: var(--danger); border-color: var(--danger);" title="Remove Row">&times;</button>
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    {% else %}
+                                        <tr class="medication-row" style="border-bottom: 1px solid var(--border-color);">
+                                            <td style="padding: 0.4rem;"><input type="text" name="medication_name[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="e.g. Paracetamol"></td>
+                                            <td style="padding: 0.4rem;"><input type="text" name="strength[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="500mg"></td>
+                                            <td style="padding: 0.4rem;"><input type="text" name="dosage[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="1 tablet"></td>
+                                            <td style="padding: 0.4rem;">
+                                                <select name="route[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;">
+                                                    <option value="Oral" selected>Oral</option>
+                                                    <option value="Topical">Topical</option>
+                                                    <option value="Intravenous">Intravenous</option>
+                                                    <option value="Intramuscular">Intramuscular</option>
+                                                    <option value="Inhalation">Inhalation</option>
+                                                    <option value="Sublingual">Sublingual</option>
+                                                    <option value="Ophthalmic">Ophthalmic</option>
+                                                    <option value="Other">Other</option>
+                                                </select>
+                                            </td>
+                                            <td style="padding: 0.4rem;"><input type="text" name="frequency[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="Every 6 hrs PRN"></td>
+                                            <td style="padding: 0.4rem;"><input type="text" name="duration[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="3 days"></td>
+                                            <td style="padding: 0.4rem;"><input type="text" name="quantity[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="10 tablets"></td>
+                                            <td style="padding: 0.4rem;"><input type="text" name="instructions[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="For headache/fever"></td>
+                                            <td style="padding: 0.4rem; text-align: center;">
+                                                <button type="button" class="btn btn-outline remove-row-btn" style="padding: 0.25rem 0.5rem; font-size: 0.85rem; color: var(--danger); border-color: var(--danger);" title="Remove Row">&times;</button>
+                                            </td>
+                                        </tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                            <button type="button" class="btn btn-outline" id="addMedicationBtn" style="font-size: 0.85rem; padding: 0.4rem 0.9rem;">
+                                ➕ Add Medication Item
+                            </button>
+
+                            <div style="display: flex; gap: 0.5rem;">
+                                <button type="submit" name="action" value="save_prescription_draft" class="btn btn-outline" style="font-size: 0.85rem; padding: 0.4rem 0.9rem;">
+                                    💾 Save Prescription Draft
+                                </button>
+                                <button type="submit" name="action" value="issue_prescription" class="btn btn-primary" style="font-size: 0.85rem; padding: 0.4rem 0.9rem;" onclick="return confirm('Officially issue this prescription? Once issued, medications are finalized and cannot be modified.');">
+                                    📜 Issue Electronic Prescription
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Consultation Action Buttons -->
+                    <div style="border-top: 2px solid var(--border-color); padding-top: 1.5rem; margin-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                        <div>
+                            <button type="submit" name="action" value="save_consultation_draft" class="btn btn-outline" style="padding: 0.65rem 1.25rem;">
+                                💾 Save Consultation Draft
+                            </button>
+                        </div>
+
+                        <div>
+                            <button type="submit" name="action" value="complete_consultation" class="btn btn-primary" style="padding: 0.65rem 1.5rem; background: #059669; border-color: #059669;" onclick="return confirm('Complete and finalize this clinical encounter? Documentation will be locked against modification. Any future changes must be submitted as formal amendments.');">
+                                ✅ Finalize &amp; Complete Consultation
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    {% endif %}
+
+    <!-- Already Issued Prescriptions on this Encounter -->
+    {% if issued_prescriptions %}
+        <div class="card" style="margin-top: 1.5rem; background: white; border: 1px solid var(--border-color); border-left: 4px solid #10b981;">
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+                <div>
+                    <h3 style="font-size: 1.15rem; color: var(--secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                        <span>📜</span>
+                        <span>Issued Electronic Prescriptions</span>
+                    </h3>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
+                        Official locked prescriptions registered in the hospital medical records system.
+                    </p>
+                </div>
+                <span class="role-badge badge-doctor">Official Medical Document</span>
+            </div>
+
+            {% for rx in issued_prescriptions %}
+                <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem; margin-bottom: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+                        <div>
+                            <strong style="font-size: 1.05rem; color: var(--secondary);">Rx #{{ rx.prescription_number }}</strong>
+                            <div style="font-size: 0.8rem; color: var(--text-muted);">
+                                Issued: {{ rx.issued_at|date:"M d, Y H:i" }} &bull; Prescribing Doctor: <strong>Dr. {{ rx.doctor.user.username }}</strong>
+                            </div>
+                        </div>
+                        <span class="role-badge badge-doctor">ISSUED &amp; LOCKED</span>
+                    </div>
+
+                    {% if rx.clinical_notes %}
+                        <p style="font-size: 0.875rem; color: var(--text-main); margin-bottom: 0.75rem;">
+                            <strong>Instructions:</strong> {{ rx.clinical_notes }}
+                        </p>
+                    {% endif %}
+
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; background: white; border: 1px solid var(--border-color);">
+                        <thead>
+                            <tr style="background: var(--primary-subtle); border-bottom: 1px solid var(--border-color); text-align: left;">
+                                <th style="padding: 0.5rem 0.75rem;">Medication</th>
+                                <th style="padding: 0.5rem 0.75rem;">Strength</th>
+                                <th style="padding: 0.5rem 0.75rem;">Dosage</th>
+                                <th style="padding: 0.5rem 0.75rem;">Route</th>
+                                <th style="padding: 0.5rem 0.75rem;">Frequency</th>
+                                <th style="padding: 0.5rem 0.75rem;">Duration</th>
+                                <th style="padding: 0.5rem 0.75rem;">Quantity</th>
+                                <th style="padding: 0.5rem 0.75rem;">Instructions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in rx.items.all %}
+                                <tr style="border-bottom: 1px solid var(--border-color);">
+                                    <td style="padding: 0.5rem 0.75rem; font-weight: 600;">{{ item.medication_name }}</td>
+                                    <td style="padding: 0.5rem 0.75rem;">{{ item.strength|default:"-" }}</td>
+                                    <td style="padding: 0.5rem 0.75rem;">{{ item.dosage }}</td>
+                                    <td style="padding: 0.5rem 0.75rem;">{{ item.route }}</td>
+                                    <td style="padding: 0.5rem 0.75rem;">{{ item.frequency }}</td>
+                                    <td style="padding: 0.5rem 0.75rem;">{{ item.duration }}</td>
+                                    <td style="padding: 0.5rem 0.75rem;">{{ item.quantity }}</td>
+                                    <td style="padding: 0.5rem 0.75rem;">{{ item.instructions|default:"-" }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+
+                    {% if is_in_progress or is_completed %}
+                        <div style="margin-top: 0.75rem; display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <a href="/doctor/prescriptions/{{ rx.id }}/download/" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                <span>📄</span>
+                                <span>Download PDF (SHA-256)</span>
+                            </a>
+                            <form method="POST" action="/doctor/consultation/{{ appointment.id }}/" style="display: inline-block;" onsubmit="return confirm('Cancel this issued prescription? You must provide a formal clinical justification.');">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="cancel_prescription">
+                                <input type="hidden" name="prescription_id" value="{{ rx.id }}">
+                                <input type="hidden" name="cancel_reason" value="Prescription discontinued / clinical adjustment by doctor">
+                                <button type="submit" class="btn btn-outline" style="color: var(--danger); border-color: var(--danger); padding: 0.3rem 0.6rem; font-size: 0.8rem;">
+                                    Cancel Prescription
+                                </button>
+                            </form>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- Section: Completed Consultation (Read-Only) + Amendments -->
+    {% if is_completed %}
+        <div style="margin-top: 1.5rem;">
+            <!-- Read-Only Consultation Records -->
+            <div class="card" style="background: white; border: 1px solid var(--border-color); border-top: 4px solid #059669;">
+                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+                    <div>
+                        <h2 class="card-title" style="font-size: 1.25rem;">Finalized Consultation Documentation (Read-Only)</h2>
+                        <p class="card-subtitle">
+                            Completed on: <strong>{{ consultation.completed_at|date:"M d, Y H:i" }}</strong> &bull; Treating Physician: <strong>Dr. {{ consultation.doctor.user.username }}</strong>
+                        </p>
+                    </div>
+                    <span class="role-badge badge-doctor">LOCKED &amp; ARCHIVED</span>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr; gap: 1.25rem;">
+                    <div>
+                        <h4 style="font-size: 0.95rem; color: var(--secondary); margin-bottom: 0.35rem;">Chief Complaint &amp; Symptoms</h4>
+                        <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.85rem; font-size: 0.925rem; white-space: pre-wrap;">{{ consultation.chief_complaint|default:"None recorded." }}</div>
+                    </div>
+
+                    <div>
+                        <h4 style="font-size: 0.95rem; color: var(--secondary); margin-bottom: 0.35rem;">Physical Examination Findings &amp; Observations</h4>
+                        <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.85rem; font-size: 0.925rem; white-space: pre-wrap;">{{ consultation.examination_notes|default:"None recorded." }}</div>
+                    </div>
+
+                    <div>
+                        <h4 style="font-size: 0.95rem; color: var(--secondary); margin-bottom: 0.35rem;">Clinical Diagnosis</h4>
+                        <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.85rem; font-size: 0.925rem; font-weight: 600; color: #0f172a; white-space: pre-wrap;">{{ consultation.diagnosis|default:"None recorded." }}</div>
+                    </div>
+
+                    <div>
+                        <h4 style="font-size: 0.95rem; color: var(--secondary); margin-bottom: 0.35rem;">Treatment Plan &amp; Advice</h4>
+                        <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.85rem; font-size: 0.925rem; white-space: pre-wrap;">{{ consultation.treatment_plan|default:"None recorded." }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section E: Consultation Amendments & Addenda -->
+            <div class="card" style="margin-top: 1.5rem; background: white; border: 1px solid var(--border-color); border-top: 4px solid #6366f1;">
+                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+                    <div>
+                        <h3 class="card-title" style="font-size: 1.2rem; display: flex; align-items: center; gap: 0.5rem;">
+                            <span>📝</span>
+                            <span>Clinical Addenda &amp; Amendments ({{ amendments|length }})</span>
+                        </h3>
+                        <p class="card-subtitle">
+                            Auditable addenda attached to this completed consultation record. Original notes remain non-destructively preserved.
+                        </p>
+                    </div>
+                    <span class="role-badge" style="background: #e0e7ff; color: #4338ca;">Append-Only Trail</span>
+                </div>
+
+                <!-- Previous Amendments Display -->
+                {% if amendments %}
+                    <div style="margin-bottom: 2rem;">
+                        {% for am in amendments %}
+                            <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-left: 4px solid #6366f1; border-radius: var(--radius-sm); padding: 1.25rem; margin-bottom: 1rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+                                    <div>
+                                        <span style="font-weight: 700; color: var(--secondary); font-size: 0.95rem;">
+                                            Addendum #{{ am.id }} &bull; {{ am.reason }}
+                                        </span>
+                                        <div style="font-size: 0.8rem; color: var(--text-muted);">
+                                            Amended by: <strong>Dr. {{ am.amended_by.username }}</strong> &bull; Recorded on: <strong>{{ am.created_at|date:"M d, Y H:i:s" }}</strong>
+                                        </div>
+                                    </div>
+                                    <span class="role-badge" style="background: #ede9fe; color: #6d28d9; font-size: 0.75rem;">Verified Amendment</span>
+                                </div>
+                                <div style="font-size: 0.9rem; color: var(--text-main); white-space: pre-wrap; line-height: 1.5; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem;">{{ am.amendment_note }}</div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div style="text-align: center; padding: 1.5rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color); margin-bottom: 2rem;">
+                        <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">No amendments have been added to this consultation record.</p>
+                    </div>
+                {% endif %}
+
+                <!-- Form to Append a Formal Amendment -->
+                <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
+                    <h4 style="font-size: 1.05rem; color: var(--secondary); margin-bottom: 0.25rem;">
+                        Append Formal Clinical Addendum
+                    </h4>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+                        Provide the clinical rationale and addendum details. All amendments are permanently timestamped and logged for HIPAA audit compliance.
+                    </p>
+
+                    <form method="POST" action="/doctor/consultation/{{ appointment.id }}/">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_amendment">
+
+                        <div class="form-group">
+                            <label class="form-label" for="{{ amendment_form.reason.id_for_label }}">
+                                {{ amendment_form.reason.label }} *
+                            </label>
+                            {{ amendment_form.reason }}
+                            <div class="form-help">{{ amendment_form.reason.help_text }}</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="{{ amendment_form.amendment_note.id_for_label }}">
+                                {{ amendment_form.amendment_note.label }} *
+                            </label>
+                            {{ amendment_form.amendment_note }}
+                            <div class="form-help">{{ amendment_form.amendment_note.help_text }}</div>
+                        </div>
+
+                        <div style="text-align: right; margin-top: 1rem;">
+                            <button type="submit" class="btn btn-primary" style="padding: 0.6rem 1.5rem;" onclick="return confirm('Submit formal clinical addendum? This addendum will be permanently attached to the consultation audit history.');">
+                                📝 Submit Clinical Amendment
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const container = document.getElementById('medicationItemsContainer');
+    const addBtn = document.getElementById('addMedicationBtn');
+
+    if (!container || !addBtn) return;
+
+    // Delegate remove button clicks
+    container.addEventListener('click', function(e) {
+        if (e.target && e.target.classList.contains('remove-row-btn')) {
+            const rows = container.querySelectorAll('.medication-row');
+            if (rows.length > 1) {
+                e.target.closest('.medication-row').remove();
+            } else {
+                // If only one row left, clear inputs instead of removing
+                const row = e.target.closest('.medication-row');
+                row.querySelectorAll('input').forEach(function(input) {
+                    input.value = '';
+                });
+            }
+        }
+    });
+
+    // Add new medication item row
+    addBtn.addEventListener('click', function() {
+        const row = document.createElement('tr');
+        row.className = 'medication-row';
+        row.style.borderBottom = '1px solid var(--border-color)';
+        row.innerHTML = `
+            <td style="padding: 0.4rem;"><input type="text" name="medication_name[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="e.g. Ciprofloxacin" required></td>
+            <td style="padding: 0.4rem;"><input type="text" name="strength[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="500mg"></td>
+            <td style="padding: 0.4rem;"><input type="text" name="dosage[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="1 tablet" required></td>
+            <td style="padding: 0.4rem;">
+                <select name="route[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;">
+                    <option value="Oral" selected>Oral</option>
+                    <option value="Topical">Topical</option>
+                    <option value="Intravenous">Intravenous</option>
+                    <option value="Intramuscular">Intramuscular</option>
+                    <option value="Inhalation">Inhalation</option>
+                    <option value="Sublingual">Sublingual</option>
+                    <option value="Ophthalmic">Ophthalmic</option>
+                    <option value="Other">Other</option>
+                </select>
+            </td>
+            <td style="padding: 0.4rem;"><input type="text" name="frequency[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="BD (2x daily)" required></td>
+            <td style="padding: 0.4rem;"><input type="text" name="duration[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="5 days" required></td>
+            <td style="padding: 0.4rem;"><input type="text" name="quantity[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="10 tablets" required></td>
+            <td style="padding: 0.4rem;"><input type="text" name="instructions[]" class="form-control" style="padding: 0.4rem; font-size: 0.85rem;" placeholder="With meal"></td>
+            <td style="padding: 0.4rem; text-align: center;">
+                <button type="button" class="btn btn-outline remove-row-btn" style="padding: 0.25rem 0.5rem; font-size: 0.85rem; color: var(--danger); border-color: var(--danger);" title="Remove Row">&times;</button>
+            </td>
+        `;
+        container.appendChild(row);
+    });
+});
+</script>
+{% endblock %}
+

@@ -16,6 +16,9 @@ cryptography>=42.0.0
 # Environment Configuration
 python-dotenv>=1.0.0
 
+# Document & PDF Generation
+reportlab==5.1.0
+
 # Testing & Client
 pytest>=8.0.0
 pytest-asyncio>=0.23.0

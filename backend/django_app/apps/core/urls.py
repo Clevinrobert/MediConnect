@@ -23,6 +23,12 @@ from .views import (
     receptionist_appointments_view,
     receptionist_appointments_manage_view,
     admin_appointments_view,
+    doctor_consultation_workspace_view,
+    patient_history_view,
+    patient_consultation_detail_view,
+    patient_prescriptions_view,
+    patient_prescription_download_view,
+    doctor_prescription_download_view,
 )
 
 app_name = "core"
@@ -47,4 +53,13 @@ urlpatterns = [
     path("receptionist/appointments/", receptionist_appointments_view, name="receptionist_appointments"),
     path("receptionist/appointments/manage/", receptionist_appointments_manage_view, name="receptionist_appointments_manage"),
     path("admin/appointments/", admin_appointments_view, name="admin_appointments"),
+    # Phase 4 Step 4A Doctor Consultation Workspace
+    path("doctor/consultation/<int:appointment_id>/", doctor_consultation_workspace_view, name="doctor_consultation_workspace"),
+    # Phase 4 Step 4B Patient Medical History & Consultation Records
+    path("patient/history/", patient_history_view, name="patient_history"),
+    path("patient/consultation/<int:consultation_id>/", patient_consultation_detail_view, name="patient_consultation_detail"),
+    path("patient/prescriptions/", patient_prescriptions_view, name="patient_prescriptions"),
+    # Phase 4 Step 4C Digital Prescription PDF Downloads
+    path("patient/prescriptions/<int:prescription_id>/download/", patient_prescription_download_view, name="patient_prescription_download"),
+    path("doctor/prescriptions/<int:prescription_id>/download/", doctor_prescription_download_view, name="doctor_prescription_download"),
 ]

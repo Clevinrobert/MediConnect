@@ -17,6 +17,12 @@ from .models import (
     DoctorHoliday,
     DoctorUnavailablePeriod,
     Appointment,
+    Consultation,
+    ConsultationAmendment,
+    Prescription,
+    PrescriptionItem,
+    PrescriptionDocument,
+    ClinicalAuditLog,
 )
 
 
@@ -91,3 +97,55 @@ class AppointmentAdmin(admin.ModelAdmin):
     list_display = ("id", "patient", "doctor", "appointment_date", "start_time", "end_time", "appointment_type", "status")
     list_filter = ("status", "appointment_type", "appointment_date")
     search_fields = ("patient__user__username", "doctor__user__username", "reason_for_visit")
+
+
+class ConsultationAmendmentInline(admin.TabularInline):
+    model = ConsultationAmendment
+    extra = 0
+    readonly_fields = ("created_at",)
+
+
+@admin.register(Consultation)
+class ConsultationAdmin(admin.ModelAdmin):
+    list_display = ("id", "appointment", "patient", "doctor", "status", "started_at", "completed_at")
+    list_filter = ("status", "started_at")
+    search_fields = ("patient__user__username", "doctor__user__username", "diagnosis")
+    inlines = [ConsultationAmendmentInline]
+
+
+class PrescriptionItemInline(admin.TabularInline):
+    model = PrescriptionItem
+    extra = 0
+
+
+@admin.register(Prescription)
+class PrescriptionAdmin(admin.ModelAdmin):
+    list_display = ("id", "prescription_number", "patient", "doctor", "status", "issued_at", "created_at")
+    list_filter = ("status", "issued_at")
+    search_fields = ("prescription_number", "patient__user__username", "doctor__user__username")
+    inlines = [PrescriptionItemInline]
+
+
+@admin.register(PrescriptionDocument)
+class PrescriptionDocumentAdmin(admin.ModelAdmin):
+    list_display = ("id", "document_uuid", "prescription", "file_size_bytes", "generated_at")
+    search_fields = ("document_uuid", "prescription__prescription_number")
+    readonly_fields = ("prescription", "document_uuid", "file_path", "file_checksum_sha256", "file_size_bytes", "generated_at", "generated_by")
+
+
+@admin.register(ClinicalAuditLog)
+class ClinicalAuditLogAdmin(admin.ModelAdmin):
+    list_display = ("id", "actor_username", "actor_role", "action", "resource_type", "resource_id", "outcome", "timestamp")
+    list_filter = ("action", "resource_type", "outcome", "timestamp")
+    search_fields = ("actor_username", "resource_id", "patient_id")
+    readonly_fields = ("actor_id", "actor_username", "actor_role", "action", "resource_type", "resource_id", "patient_id", "ip_address", "timestamp", "outcome", "metadata")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+

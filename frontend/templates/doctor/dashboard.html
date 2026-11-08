@@ -1,17 +1,19 @@
 {% extends "base.html" %}
 
-{% block title %}Doctor Portal | MediConnect{% endblock %}
+{% block title %}Doctor Consultation Dashboard | MediConnect{% endblock %}
 
 {% block content %}
 <div class="card">
     <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
         <div>
             <h1 class="card-title">Doctor Consultation Dashboard</h1>
-            <p class="card-subtitle">Welcome, Dr. {{ user.username }} &bull; {{ profile.department_name }}</p>
+            <p class="card-subtitle">Welcome, Dr. {{ user.username }} &bull; Department of {{ profile.department_name|default:"General Medicine" }}</p>
         </div>
-        <div style="display: flex; gap: 0.5rem; align-items: center;">
-            <a href="/doctor/profile/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Edit Doctor Profile</a>
-            <span class="role-badge badge-doctor">Medical Doctor</span>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <a href="/doctor/schedule/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">My Working Schedule</a>
+            <a href="/doctors/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Doctor Directory</a>
+            <a href="/doctor/profile/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Doctor Profile</a>
+            <span class="role-badge badge-doctor">Physician</span>
         </div>
     </div>
 
@@ -20,7 +22,7 @@
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
             <div>
                 <h3 style="font-size: 1.05rem; color: var(--secondary); margin-bottom: 0.25rem;">
-                    Dr. {{ user.username }} &bull; {{ profile.qualifications|default:"Physician" }}
+                    Dr. {{ user.username }} &bull; {{ profile.qualifications|default:"Medical Practitioner" }}
                 </h3>
                 <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
                     License: <strong>{{ profile.license_number }}</strong> &bull; Experience: <strong>{{ profile.years_of_experience }} yrs</strong> &bull; Consultation Fee: <strong>${{ profile.consultation_fee|floatformat:2 }}</strong>
@@ -40,44 +42,270 @@
         </div>
     </div>
 
-    <!-- Metrics Grid -->
+    <!-- Dynamic Metrics Grid -->
     <div class="dashboard-grid">
         <div class="stat-card">
-            <div class="stat-icon">🕒</div>
+            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
             <div>
-                <div class="stat-val">0</div>
-                <div class="stat-label">Today's Consultations</div>
+                <div class="stat-val">{{ todays_count }}</div>
+                <div class="stat-label">Today's Appointments</div>
             </div>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon">👥</div>
+            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">⚡</div>
             <div>
-                <div class="stat-val">0</div>
-                <div class="stat-label">Assigned Patients</div>
+                <div class="stat-val">{{ in_progress_count }}</div>
+                <div class="stat-label">In-Progress Consultations</div>
             </div>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon">📋</div>
+            <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✅</div>
             <div>
-                <div class="stat-val">0</div>
-                <div class="stat-label">Pending Clinical Notes</div>
+                <div class="stat-val">{{ completed_count }}</div>
+                <div class="stat-label">Completed Consultations</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #f3e8ff; color: #7e22ce;">👥</div>
+            <div>
+                <div class="stat-val">{{ active_patients_count }}</div>
+                <div class="stat-label">Active / Assigned Patients</div>
             </div>
         </div>
     </div>
 
-    <!-- Quick Actions -->
-    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
-        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Clinical Operations</h3>
-        <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1.25rem;">
-            Manage clinical credentials, explore hospital directory, and prepare for scheduled appointments:
-        </p>
-        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-            <a href="/doctor/profile/" class="btn btn-primary">Edit Clinical Profile & Fees</a>
-            <a href="/doctors/" class="btn btn-outline">View Hospital Doctor Directory</a>
-            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">Swagger API Docs</a>
+    <!-- Section 1: Appointments Eligible for Immediate Clinical Consultation -->
+    <div style="margin-bottom: 2.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
+            <h2 style="font-size: 1.2rem; color: var(--secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                <span>🩺</span>
+                <span>Active &amp; Eligible Consultations ({{ eligible_appointments|length }})</span>
+            </h2>
+            <span style="font-size: 0.85rem; color: var(--text-muted);">Ready for clinical documentation or in progress</span>
         </div>
+
+        {% if eligible_appointments %}
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 1.25rem;">
+                {% for apt in eligible_appointments %}
+                    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem; border-left: 4px solid {% if apt.status == 'IN_PROGRESS' %}var(--warning){% else %}var(--primary){% endif %}; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-sm);">
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                                <div>
+                                    <h3 style="font-size: 1.1rem; color: var(--secondary); margin: 0;">{{ apt.patient_name }}</h3>
+                                    <span style="font-size: 0.8rem; color: var(--text-muted);">Patient ID: #{{ apt.patient_id }}</span>
+                                </div>
+                                <div>
+                                    {% if apt.status == 'IN_PROGRESS' %}
+                                        <span class="role-badge" style="background: #fef3c7; color: #92400e;">In Progress</span>
+                                    {% else %}
+                                        <span class="role-badge" style="background: #e0f2fe; color: #0369a1;">Confirmed</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div style="background: var(--bg-body); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem; margin: 0.75rem 0; font-size: 0.875rem;">
+                                <div><strong>Date:</strong> {{ apt.appointment_date }} &bull; <strong>Time:</strong> {{ apt.start_time }} &ndash; {{ apt.end_time }}</div>
+                                <div style="margin-top: 0.2rem; color: var(--text-muted);">
+                                    Mode: <strong>{% if apt.appointment_type == 'TELEHEALTH' %}📹 Telehealth Video{% else %}🏥 In-Person{% endif %}</strong>
+                                </div>
+                            </div>
+
+                            {% if apt.reason_for_visit %}
+                                <p style="font-size: 0.85rem; color: var(--text-main); margin-bottom: 1rem;">
+                                    <strong>Presenting Complaint:</strong> {{ apt.reason_for_visit }}
+                                </p>
+                            {% endif %}
+                        </div>
+
+                        <div style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; text-align: right;">
+                            <a href="/doctor/consultation/{{ apt.id }}/" class="btn {% if apt.status == 'IN_PROGRESS' %}btn-primary{% else %}btn-primary{% endif %}" style="padding: 0.45rem 1rem; font-size: 0.9rem; width: 100%;">
+                                {% if apt.status == 'IN_PROGRESS' %}
+                                    ⚡ Resume Consultation Workspace &rarr;
+                                {% else %}
+                                    🩺 Open Consultation Workspace &rarr;
+                                {% endif %}
+                            </a>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div style="text-align: center; padding: 2rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+                <p style="color: var(--text-muted); font-size: 0.95rem; margin: 0;">
+                    No consultations are currently awaiting clinical documentation for today.
+                </p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Section 2: Today's Full Schedule Overview -->
+    <div style="margin-bottom: 2.5rem;">
+        <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
+            📅 Today's Complete Schedule ({{ todays_appointments|length }})
+        </h2>
+        {% if todays_appointments %}
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <thead>
+                        <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                            <th style="padding: 0.75rem 1rem;">Time</th>
+                            <th style="padding: 0.75rem 1rem;">Patient</th>
+                            <th style="padding: 0.75rem 1rem;">Mode</th>
+                            <th style="padding: 0.75rem 1rem;">Reason for Visit</th>
+                            <th style="padding: 0.75rem 1rem;">Status</th>
+                            <th style="padding: 0.75rem 1rem; text-align: right;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for apt in todays_appointments %}
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem 1rem; font-weight: 600;">{{ apt.start_time }} &ndash; {{ apt.end_time }}</td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    <strong>{{ apt.patient_name }}</strong>
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);">ID: #{{ apt.patient_id }}</div>
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {% if apt.appointment_type == 'TELEHEALTH' %}
+                                        <span style="color: #0284c7; font-weight: 500;">📹 Telehealth</span>
+                                    {% else %}
+                                        <span style="color: #10b981; font-weight: 500;">🏥 In-Person</span>
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; max-width: 260px; color: var(--text-muted);">
+                                    {{ apt.reason_for_visit|default:"Routine clinical consult"|truncatechars:45 }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {% if apt.status == 'CONFIRMED' %}
+                                        <span class="role-badge badge-patient">Confirmed</span>
+                                    {% elif apt.status == 'IN_PROGRESS' %}
+                                        <span class="role-badge" style="background: #fef3c7; color: #92400e;">In Progress</span>
+                                    {% elif apt.status == 'COMPLETED' %}
+                                        <span class="role-badge badge-doctor">Completed</span>
+                                    {% elif apt.status == 'CANCELLED' %}
+                                        <span class="role-badge" style="background: #fee2e2; color: #991b1b;">Cancelled</span>
+                                    {% else %}
+                                        <span class="role-badge">{{ apt.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; text-align: right;">
+                                    {% if apt.status != 'CANCELLED' %}
+                                        <a href="/doctor/consultation/{{ apt.id }}/" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.825rem;">
+                                            {% if apt.status == 'COMPLETED' %}
+                                                View Clinical Record
+                                            {% else %}
+                                                Open Workspace
+                                            {% endif %}
+                                        </a>
+                                    {% else %}
+                                        <span style="font-size: 0.8rem; color: var(--text-muted); font-style: italic;">Cancelled</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div style="text-align: center; padding: 1.5rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">No appointments scheduled for today.</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Section 3: Upcoming Future Appointments -->
+    <div style="margin-bottom: 2.5rem;">
+        <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
+            📅 Upcoming Consultations ({{ upcoming_appointments|length }})
+        </h2>
+        {% if upcoming_appointments %}
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <thead>
+                        <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                            <th style="padding: 0.75rem 1rem;">Date</th>
+                            <th style="padding: 0.75rem 1rem;">Time</th>
+                            <th style="padding: 0.75rem 1rem;">Patient</th>
+                            <th style="padding: 0.75rem 1rem;">Mode</th>
+                            <th style="padding: 0.75rem 1rem;">Reason for Visit</th>
+                            <th style="padding: 0.75rem 1rem;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for apt in upcoming_appointments %}
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem 1rem; font-weight: 600;">{{ apt.appointment_date }}</td>
+                                <td style="padding: 0.75rem 1rem;">{{ apt.start_time }} &ndash; {{ apt.end_time }}</td>
+                                <td style="padding: 0.75rem 1rem;">{{ apt.patient_name }}</td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {% if apt.appointment_type == 'TELEHEALTH' %}📹 Telehealth{% else %}🏥 In-Person{% endif %}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; color: var(--text-muted);">
+                                    {{ apt.reason_for_visit|default:"Scheduled consultation"|truncatechars:45 }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    <span class="role-badge badge-patient">{{ apt.status }}</span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div style="text-align: center; padding: 1.5rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">No upcoming appointments booked for future dates.</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Section 4: Recent Completed Consultations & Clinical Addenda -->
+    <div>
+        <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
+            📁 Recent Completed Clinical Records ({{ completed_appointments|length }})
+        </h2>
+        {% if completed_appointments %}
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <thead>
+                        <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                            <th style="padding: 0.75rem 1rem;">Encounter Date</th>
+                            <th style="padding: 0.75rem 1rem;">Patient</th>
+                            <th style="padding: 0.75rem 1rem;">Reason</th>
+                            <th style="padding: 0.75rem 1rem;">Status</th>
+                            <th style="padding: 0.75rem 1rem; text-align: right;">Clinical Records</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for apt in completed_appointments %}
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem 1rem; font-weight: 600;">{{ apt.appointment_date }}</td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    <strong>{{ apt.patient_name }}</strong>
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);">ID: #{{ apt.patient_id }}</div>
+                                </td>
+                                <td style="padding: 0.75rem 1rem; color: var(--text-muted);">
+                                    {{ apt.reason_for_visit|default:"Clinical consultation"|truncatechars:45 }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    <span class="role-badge badge-doctor">Completed</span>
+                                </td>
+                                <td style="padding: 0.75rem 1rem; text-align: right;">
+                                    <a href="/doctor/consultation/{{ apt.id }}/" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.825rem;">
+                                        View &amp; Add Amendment &rarr;
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div style="text-align: center; padding: 1.5rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+                <p style="color: var(--text-muted); font-size: 0.9rem; margin: 0;">No completed consultations yet.</p>
+            </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

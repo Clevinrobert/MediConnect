@@ -33,40 +33,50 @@
     <!-- Live Metrics Grid -->
     <div class="dashboard-grid">
         <div class="stat-card">
-            <div class="stat-icon">🏥</div>
+            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
             <div>
-                <div class="stat-val">{{ departments_count }}</div>
-                <div class="stat-label">Hospital Departments</div>
-            </div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-icon">📅</div>
-            <div>
-                <div class="stat-val">0</div>
+                <div class="stat-val">{{ upcoming_count }}</div>
                 <div class="stat-label">Upcoming Appointments</div>
             </div>
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon">💊</div>
+            <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">📋</div>
             <div>
-                <div class="stat-val">0</div>
+                <div class="stat-val">{{ completed_consultations_count }}</div>
+                <div class="stat-label">Completed Medical Records</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">💊</div>
+            <div>
+                <div class="stat-val">{{ prescriptions_count }}</div>
                 <div class="stat-label">Active Prescriptions</div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-icon" style="background: #f3e8ff; color: #7e22ce;">🏥</div>
+            <div>
+                <div class="stat-val">{{ departments_count }}</div>
+                <div class="stat-label">Hospital Departments</div>
             </div>
         </div>
     </div>
 
     <!-- Quick Actions -->
     <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
-        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Quick Actions</h3>
+        <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; color: var(--secondary);">Clinical &amp; Health Operations</h3>
         <p style="color: var(--text-muted); font-size: 0.925rem; margin-bottom: 1.25rem;">
-            Access doctors, browse departments and specialities, or update your health history:
+            Review your personal medical history, view physician summaries, check active medications, or book new visits:
         </p>
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
-            <a href="/doctors/" class="btn btn-primary">Find Doctors & Specialists</a>
-            <a href="/patient/profile/" class="btn btn-outline">My Demographics & Medical Profile</a>
-            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">FastAPI REST Docs</a>
+            <a href="/patient/history/" class="btn btn-primary">📋 View Medical Records</a>
+            <a href="/patient/prescriptions/" class="btn btn-outline">💊 My Prescriptions</a>
+            <a href="/patient/appointments/book/" class="btn btn-outline">+ Book Doctor Visit</a>
+            <a href="/doctors/" class="btn btn-outline">Hospital Specialists Directory</a>
+            <a href="/patient/profile/" class="btn btn-outline">Edit Health Profile</a>
         </div>
     </div>
 </div>

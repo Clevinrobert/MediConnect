@@ -7,20 +7,31 @@ department management, doctor scheduling, and appointment booking engines.
 from datetime import datetime, date, time, timedelta
 from functools import wraps
 from django.shortcuts import render, redirect
+from django.http import Http404, FileResponse
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
+from django.core.exceptions import PermissionDenied
 from shared.permissions.rbac import RoleEnum, has_role, get_role_redirect_url
 from shared.services.department_service import DepartmentService
 from shared.services.profile_service import ProfileService
 from shared.services.scheduling_service import SchedulingService
 from shared.services.appointment_service import AppointmentService, AppointmentConflictError
+from shared.services.consultation_service import ConsultationService
+from shared.services.prescription_service import PrescriptionService
+from shared.services.prescription_document_service import PrescriptionDocumentService
+from shared.services.clinical_audit_service import ClinicalAuditService
+from apps.core.forms import (
+    ConsultationDocumentationForm,
+    ConsultationAmendmentForm,
+    PrescriptionDraftForm,
+)
 
 
-def role_required(*allowed_roles):
+def role_required(*allowed_roles, allow_admin: bool = True):
     """
     Decorator enforcing that the logged-in user possesses at least one of the allowed roles.
-    Admins are always granted operational access unless clinical privacy restricts it.
+    Admins are granted operational access unless allow_admin=False enforces role/clinical separation.
     """
     def decorator(view_func):
         @wraps(view_func)
@@ -29,10 +40,10 @@ def role_required(*allowed_roles):
                 return redirect(f"/login/?next={request.path}")
 
             user_roles = request.user.role_names
-            if not has_role(user_roles, allowed_roles):
+            if not has_role(user_roles, allowed_roles, allow_admin=allow_admin):
                 messages.error(
                     request,
-                    f"Access Denied: Your account role does not have permission to access this portal."
+                    "Access Denied: Your account role does not have permission to access this portal."
                 )
                 return redirect(get_role_redirect_url(user_roles))
 
@@ -52,9 +63,11 @@ def landing_view(request):
 # Dashboards
 # -----------------------------------------------------------------------------
 @login_required
-@role_required(RoleEnum.PATIENT.value)
+@role_required(RoleEnum.PATIENT.value, allow_admin=False)
 def patient_dashboard_view(request):
     """Patient Portal Dashboard with profile readiness, appointment metrics, and quick action links."""
+    from apps.core.models import Consultation
+
     profile = ProfileService.get_or_create_patient_profile(request.user.id)
     departments = DepartmentService.list_departments()
     upcoming_apts = AppointmentService.list_appointments(
@@ -62,71 +75,183 @@ def patient_dashboard_view(request):
         user_roles=request.user.role_names,
         upcoming_only=True
     )
+
+    # Calculate active prescriptions count
+    prescriptions = PrescriptionService.list_prescriptions(
+        requesting_user_id=request.user.id,
+        user_roles=request.user.role_names
+    )
+    active_rx_count = len([p for p in prescriptions if p.get("status") == "ISSUED"])
+
+    # Completed consultations / health records count
+    pat_id = profile["id"] if isinstance(profile, dict) else profile.id
+    completed_consultations_count = Consultation.objects.filter(
+        patient_id=pat_id,
+        status="COMPLETED"
+    ).count()
+
     context = {
-        "title": "Patient Portal",
+        "title": "Patient Portal Dashboard",
         "user": request.user,
         "profile": profile,
         "departments_count": len(departments),
         "upcoming_count": len(upcoming_apts),
+        "prescriptions_count": active_rx_count,
+        "completed_consultations_count": completed_consultations_count,
         "roles": request.user.role_names,
     }
     return render(request, "patient/dashboard.html", context)
 
 
 @login_required
-@role_required(RoleEnum.DOCTOR.value)
+@role_required(RoleEnum.DOCTOR.value, allow_admin=False)
 def doctor_dashboard_view(request):
-    """Doctor Portal Dashboard with clinical profile summary and schedule oversight."""
+    """
+    Doctor Portal Dashboard with clinical profile summary, appointment triage,
+    and direct access to the clinical consultation workspace.
+    """
+    from apps.core.models import Appointment, Consultation
+
     profile = ProfileService.get_or_create_doctor_profile(request.user.id)
     today = timezone.localdate() if hasattr(timezone, "localdate") else date.today()
+
+    # 1. Appointments scheduled for today
     todays_apts = AppointmentService.list_appointments(
         requesting_user_id=request.user.id,
         user_roles=request.user.role_names,
-        target_date=today,
-        status="CONFIRMED"
+        target_date=today
     )
-    upcoming_apts = AppointmentService.list_appointments(
+
+    # 2. Eligible appointments for consultation (today's active visits or active in-progress)
+    eligible_map = {}
+    for a in todays_apts:
+        if a["status"] in ("CONFIRMED", "IN_PROGRESS"):
+            eligible_map[a["id"]] = a
+
+    # Include any in-progress consultations from other days
+    active_in_progress = AppointmentService.list_appointments(
+        requesting_user_id=request.user.id,
+        user_roles=request.user.role_names,
+        status="IN_PROGRESS"
+    )
+    for a in active_in_progress:
+        eligible_map[a["id"]] = a
+
+    eligible_apts = list(eligible_map.values())
+
+    # 3. Upcoming future appointments (after today, CONFIRMED or PENDING)
+    all_upcoming = AppointmentService.list_appointments(
         requesting_user_id=request.user.id,
         user_roles=request.user.role_names,
         upcoming_only=True
     )
+    upcoming_future = [a for a in all_upcoming if a["appointment_date"] > today.isoformat()]
+
+    # 4. Completed consultations
+    completed_apts = AppointmentService.list_appointments(
+        requesting_user_id=request.user.id,
+        user_roles=request.user.role_names,
+        status="COMPLETED"
+    )[:15]
+
+    # Dynamic metrics
+    doc_profile_id = profile["id"] if isinstance(profile, dict) else profile.id
+    in_progress_count = Consultation.objects.filter(doctor_id=doc_profile_id, status="IN_PROGRESS").count()
+    completed_count = Consultation.objects.filter(doctor_id=doc_profile_id, status="COMPLETED").count()
+    active_patients_count = (
+        Appointment.objects.filter(doctor_id=doc_profile_id).values("patient_id").distinct().count()
+    )
+
     context = {
-        "title": "Doctor Portal",
+        "title": "Doctor Portal Dashboard",
         "user": request.user,
         "profile": profile,
+        "todays_appointments": todays_apts,
+        "eligible_appointments": eligible_apts,
+        "upcoming_appointments": upcoming_future,
+        "completed_appointments": completed_apts,
         "todays_count": len(todays_apts),
-        "upcoming_count": len(upcoming_apts),
+        "eligible_count": len(eligible_apts),
+        "upcoming_count": len(upcoming_future),
+        "in_progress_count": in_progress_count,
+        "completed_count": completed_count,
+        "active_patients_count": active_patients_count,
         "roles": request.user.role_names,
     }
     return render(request, "doctor/dashboard.html", context)
 
 
 @login_required
-@role_required(RoleEnum.ADMIN.value)
+@role_required(RoleEnum.ADMIN.value, allow_admin=False)
 def admin_dashboard_view(request):
-    """Hospital Administration Hub with operational metrics."""
+    """
+    Hospital Administration Hub with real operational metrics and system status.
+    Calculated from actual database records without mock data.
+    """
     from apps.accounts.models import User
-    from apps.core.models import DoctorProfile, Appointment
+    from apps.core.models import DoctorProfile, PatientProfile, Speciality, Appointment
+
+    today = timezone.localdate() if hasattr(timezone, "localdate") else date.today()
 
     departments = DepartmentService.list_departments()
+    specialities_count = Speciality.objects.filter(is_active=True).count()
+
     total_users = User.objects.count()
+    total_patients = PatientProfile.objects.count()
     active_doctors = DoctorProfile.objects.filter(is_active=True).count()
+
     total_appointments = Appointment.objects.count()
+    todays_appointments = Appointment.objects.filter(appointment_date=today).count()
+    upcoming_appointments = Appointment.objects.filter(
+        appointment_date__gt=today,
+        status__in=["CONFIRMED", "PENDING"]
+    ).count()
+    completed_appointments = Appointment.objects.filter(status="COMPLETED").count()
+    cancelled_appointments = Appointment.objects.filter(status="CANCELLED").count()
+    pending_appointments = Appointment.objects.filter(status="PENDING").count()
+
+    # Recent operational appointments (operational fields only, zero clinical notes/reasons)
+    recent_qs = (
+        Appointment.objects.select_related("patient__user", "doctor__user", "doctor__department")
+        .order_by("-appointment_date", "-start_time")[:6]
+    )
+    recent_operational = []
+    for a in recent_qs:
+        dept_name = a.doctor.department.name if (a.doctor and a.doctor.department) else "General"
+        recent_operational.append({
+            "id": a.id,
+            "appointment_date": a.appointment_date.isoformat(),
+            "start_time": a.start_time.strftime("%H:%M"),
+            "end_time": a.end_time.strftime("%H:%M"),
+            "patient_name": a.patient.user.username if a.patient else "Unknown",
+            "doctor_name": f"Dr. {a.doctor.user.username}" if a.doctor else "Unknown",
+            "department_name": dept_name,
+            "appointment_type": a.appointment_type,
+            "status": a.status,
+        })
 
     context = {
         "title": "Hospital Administration Portal",
         "user": request.user,
         "departments_count": len(departments),
+        "specialities_count": specialities_count,
         "total_users": total_users,
+        "total_patients": total_patients,
         "active_doctors": active_doctors,
         "total_appointments": total_appointments,
+        "todays_appointments": todays_appointments,
+        "upcoming_appointments": upcoming_appointments,
+        "completed_appointments": completed_appointments,
+        "cancelled_appointments": cancelled_appointments,
+        "pending_appointments": pending_appointments,
+        "recent_appointments": recent_operational,
         "roles": request.user.role_names,
     }
     return render(request, "admin/dashboard.html", context)
 
 
 @login_required
-@role_required(RoleEnum.RECEPTIONIST.value)
+@role_required(RoleEnum.RECEPTIONIST.value, allow_admin=False)
 def receptionist_dashboard_view(request):
     """Receptionist Portal Dashboard for patient intake and appointment handling."""
     from apps.core.models import Appointment
@@ -584,3 +709,633 @@ def admin_appointments_view(request):
         "appointments": apts,
     }
     return render(request, "admin/appointments.html", context)
+
+
+# -----------------------------------------------------------------------------
+# Phase 4 Step 4A: Doctor Consultation Workspace Views & Helpers
+# -----------------------------------------------------------------------------
+
+def _get_client_ip(request):
+    """Extracts client IP address safely from request headers or remote address."""
+    x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
+    if x_forwarded_for:
+        return x_forwarded_for.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR")
+
+
+def _extract_prescription_items_from_post(request):
+    """Parses medication items submitted from the prescription drafting table."""
+    med_names = request.POST.getlist("medication_name[]") or request.POST.getlist("medication_name")
+    strengths = request.POST.getlist("strength[]") or request.POST.getlist("strength")
+    dosages = request.POST.getlist("dosage[]") or request.POST.getlist("dosage")
+    routes = request.POST.getlist("route[]") or request.POST.getlist("route")
+    frequencies = request.POST.getlist("frequency[]") or request.POST.getlist("frequency")
+    durations = request.POST.getlist("duration[]") or request.POST.getlist("duration")
+    quantities = request.POST.getlist("quantity[]") or request.POST.getlist("quantity")
+    instructions = request.POST.getlist("instructions[]") or request.POST.getlist("instructions")
+
+    items = []
+    for i, name in enumerate(med_names):
+        name_clean = name.strip()
+        if not name_clean:
+            continue
+        items.append({
+            "medication_name": name_clean,
+            "strength": strengths[i].strip() if i < len(strengths) else "",
+            "dosage": dosages[i].strip() if i < len(dosages) else "",
+            "route": routes[i].strip() if i < len(routes) else "Oral",
+            "frequency": frequencies[i].strip() if i < len(frequencies) else "",
+            "duration": durations[i].strip() if i < len(durations) else "",
+            "quantity": quantities[i].strip() if i < len(quantities) else "",
+            "instructions": instructions[i].strip() if i < len(instructions) else "",
+        })
+    return items
+
+
+@login_required
+@role_required(RoleEnum.DOCTOR.value)
+def doctor_consultation_workspace_view(request, appointment_id):
+    """
+    Doctor Consultation Workspace.
+    Enforces server-side assigned-doctor access, prevents IDOR, and provides full lifecycle:
+    - Review patient demographics, history, and appointment details
+    - Start clinical consultation encounter (idempotent)
+    - Document clinical findings (chief complaint, exam findings, diagnosis, treatment plan)
+    - Electronic prescription drafting (dynamic items add/remove, dosage, route, frequency)
+    - Save drafts, issue prescriptions, and finalize/complete consultations
+    - Append non-destructive amendments to completed consultations
+    """
+    from apps.core.models import Appointment, Consultation, Prescription, ConsultationAmendment
+
+    client_ip = _get_client_ip(request)
+
+    # 1. Fetch appointment with patient & doctor relations
+    apt = (
+        Appointment.objects.select_related(
+            "patient__user", "patient", "doctor__user", "doctor__department", "consultation"
+        )
+        .filter(id=appointment_id)
+        .first()
+    )
+    if not apt:
+        messages.error(request, f"Appointment #{appointment_id} does not exist.")
+        return redirect("/doctor/dashboard/")
+
+    # 2. Strict IDOR & Object-Level Doctor Authorization check
+    if apt.doctor.user_id != request.user.id:
+        ClinicalAuditService.log_clinical_event(
+            action="CONSULTATION_WORKSPACE_ACCESS",
+            resource_type="Appointment",
+            resource_id=str(appointment_id),
+            actor_id=request.user.id,
+            actor_role=RoleEnum.DOCTOR.value,
+            patient_id=apt.patient_id,
+            ip_address=client_ip,
+            outcome="DENIED",
+            metadata={"reason": "Doctor attempted to access an appointment assigned to another physician."}
+        )
+        raise PermissionDenied("Access Denied: You are not the assigned physician for this appointment.")
+
+    # 3. Check for cancelled appointment
+    if apt.status == "CANCELLED":
+        messages.error(request, "This appointment has been cancelled. Consultations cannot be conducted.")
+        return redirect("/doctor/dashboard/")
+
+    # Retrieve existing consultation if started
+    consultation = None
+    try:
+        consultation = apt.consultation
+    except Exception:
+        consultation = Consultation.objects.filter(appointment_id=apt.id).first()
+
+    # 4. Handle POST actions
+    if request.method == "POST":
+        action = request.POST.get("action", "").strip()
+
+        # Action: START CONSULTATION
+        if action == "start":
+            try:
+                ConsultationService.start_consultation(
+                    appointment_id=apt.id,
+                    requesting_user_id=request.user.id,
+                    user_roles=request.user.role_names,
+                    ip_address=client_ip
+                )
+                messages.success(request, "Clinical consultation encounter initiated successfully.")
+            except Exception as e:
+                messages.error(request, f"Could not start consultation: {str(e)}")
+            return redirect(f"/doctor/consultation/{appointment_id}/")
+
+        # Action: SAVE DRAFT (Consultation Notes + optional Prescription Draft)
+        elif action in ("save_draft", "save_consultation_draft"):
+            if not consultation:
+                messages.error(request, "Please start the consultation encounter before saving clinical notes.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            if consultation.status == "COMPLETED":
+                messages.error(request, "Cannot modify a completed consultation. Use clinical amendments.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            doc_form = ConsultationDocumentationForm(request.POST)
+            if doc_form.is_valid():
+                chief_complaint = doc_form.cleaned_data.get("chief_complaint", "")
+                examination_notes = doc_form.cleaned_data.get("examination_notes", "")
+                diagnosis = doc_form.cleaned_data.get("diagnosis", "")
+                treatment_plan = doc_form.cleaned_data.get("treatment_plan", "")
+
+                try:
+                    ConsultationService.save_consultation_draft(
+                        consultation_id=consultation.id,
+                        chief_complaint=chief_complaint,
+                        examination_notes=examination_notes,
+                        diagnosis=diagnosis,
+                        treatment_plan=treatment_plan,
+                        requesting_user_id=request.user.id,
+                        user_roles=request.user.role_names,
+                        ip_address=client_ip
+                    )
+
+                    # Also save draft prescription if items were provided
+                    med_names = request.POST.getlist("medication_name[]") or request.POST.getlist("medication_name")
+                    if any(m.strip() for m in med_names):
+                        rx_items = _extract_prescription_items_from_post(request)
+                        rx_notes = request.POST.get("clinical_notes", "").strip()
+                        existing_rx = consultation.prescriptions.filter(status="DRAFT").first()
+                        if existing_rx:
+                            PrescriptionService.update_prescription_draft(
+                                prescription_id=existing_rx.id,
+                                clinical_notes=rx_notes,
+                                items=rx_items,
+                                requesting_user_id=request.user.id,
+                                user_roles=request.user.role_names,
+                                ip_address=client_ip
+                            )
+                        else:
+                            PrescriptionService.create_prescription_draft(
+                                consultation_id=consultation.id,
+                                clinical_notes=rx_notes,
+                                items=rx_items,
+                                requesting_user_id=request.user.id,
+                                user_roles=request.user.role_names,
+                                ip_address=client_ip
+                            )
+                        messages.success(request, "Consultation draft and prescription items saved successfully.")
+                    else:
+                        messages.success(request, "Consultation documentation draft saved successfully.")
+                except Exception as e:
+                    messages.error(request, f"Error saving draft: {str(e)}")
+            else:
+                messages.error(request, "Form validation failed. Please review the entered clinical data.")
+            return redirect(f"/doctor/consultation/{appointment_id}/")
+
+        # Action: COMPLETE CONSULTATION
+        elif action == "complete_consultation":
+            if not consultation:
+                messages.error(request, "Consultation has not been started.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            if consultation.status == "COMPLETED":
+                messages.info(request, "This consultation is already completed.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            # First save any pending form changes
+            doc_form = ConsultationDocumentationForm(request.POST)
+            if doc_form.is_valid():
+                try:
+                    ConsultationService.save_consultation_draft(
+                        consultation_id=consultation.id,
+                        chief_complaint=doc_form.cleaned_data.get("chief_complaint", ""),
+                        examination_notes=doc_form.cleaned_data.get("examination_notes", ""),
+                        diagnosis=doc_form.cleaned_data.get("diagnosis", ""),
+                        treatment_plan=doc_form.cleaned_data.get("treatment_plan", ""),
+                        requesting_user_id=request.user.id,
+                        user_roles=request.user.role_names,
+                        ip_address=client_ip
+                    )
+                    ConsultationService.complete_consultation(
+                        consultation_id=consultation.id,
+                        requesting_user_id=request.user.id,
+                        user_roles=request.user.role_names,
+                        ip_address=client_ip
+                    )
+                    messages.success(request, "Consultation successfully completed and locked. Documentation is now immutable.")
+                except Exception as e:
+                    messages.error(request, f"Error completing consultation: {str(e)}")
+            else:
+                messages.error(request, "Please fix form errors before completing the consultation.")
+            return redirect(f"/doctor/consultation/{appointment_id}/")
+
+        # Action: SAVE PRESCRIPTION DRAFT
+        elif action == "save_prescription_draft":
+            if not consultation:
+                messages.error(request, "Please start consultation before prescribing.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            rx_items = _extract_prescription_items_from_post(request)
+            rx_notes = request.POST.get("clinical_notes", "").strip()
+
+            if not rx_items:
+                messages.error(request, "Prescription must contain at least one valid medication item.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            try:
+                existing_rx = consultation.prescriptions.filter(status="DRAFT").first()
+                if existing_rx:
+                    PrescriptionService.update_prescription_draft(
+                        prescription_id=existing_rx.id,
+                        clinical_notes=rx_notes,
+                        items=rx_items,
+                        requesting_user_id=request.user.id,
+                        user_roles=request.user.role_names,
+                        ip_address=client_ip
+                    )
+                    messages.success(request, f"Prescription draft #{existing_rx.prescription_number} updated.")
+                else:
+                    new_rx = PrescriptionService.create_prescription_draft(
+                        consultation_id=consultation.id,
+                        clinical_notes=rx_notes,
+                        items=rx_items,
+                        requesting_user_id=request.user.id,
+                        user_roles=request.user.role_names,
+                        ip_address=client_ip
+                    )
+                    messages.success(request, f"Prescription draft #{new_rx['prescription_number']} created.")
+            except Exception as e:
+                messages.error(request, f"Could not save prescription draft: {str(e)}")
+            return redirect(f"/doctor/consultation/{appointment_id}/")
+
+        # Action: ISSUE PRESCRIPTION
+        elif action == "issue_prescription":
+            if not consultation:
+                messages.error(request, "Consultation must be active to issue a prescription.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            rx_id = request.POST.get("prescription_id")
+            rx_obj = None
+            if rx_id and rx_id.isdigit():
+                rx_obj = consultation.prescriptions.filter(id=int(rx_id), status="DRAFT").first()
+
+            rx_items = _extract_prescription_items_from_post(request)
+            rx_notes = request.POST.get("clinical_notes", "").strip()
+
+            try:
+                if not rx_obj and not rx_items:
+                    messages.error(request, "No medication items specified to issue.")
+                    return redirect(f"/doctor/consultation/{appointment_id}/")
+
+                if rx_items:
+                    existing_rx = rx_obj or consultation.prescriptions.filter(status="DRAFT").first()
+                    if existing_rx:
+                        PrescriptionService.update_prescription_draft(
+                            prescription_id=existing_rx.id,
+                            clinical_notes=rx_notes,
+                            items=rx_items,
+                            requesting_user_id=request.user.id,
+                            user_roles=request.user.role_names,
+                            ip_address=client_ip
+                        )
+                        rx_id_to_issue = existing_rx.id
+                    else:
+                        new_rx = PrescriptionService.create_prescription_draft(
+                            consultation_id=consultation.id,
+                            clinical_notes=rx_notes,
+                            items=rx_items,
+                            requesting_user_id=request.user.id,
+                            user_roles=request.user.role_names,
+                            ip_address=client_ip
+                        )
+                        rx_id_to_issue = new_rx["id"]
+                else:
+                    rx_id_to_issue = rx_obj.id
+
+                issued = PrescriptionService.issue_prescription(
+                    prescription_id=rx_id_to_issue,
+                    requesting_user_id=request.user.id,
+                    user_roles=request.user.role_names,
+                    ip_address=client_ip
+                )
+                messages.success(request, f"Official prescription #{issued['prescription_number']} issued and finalized.")
+            except Exception as e:
+                messages.error(request, f"Failed to issue prescription: {str(e)}")
+            return redirect(f"/doctor/consultation/{appointment_id}/")
+
+        # Action: CANCEL PRESCRIPTION
+        elif action == "cancel_prescription":
+            rx_id = request.POST.get("prescription_id")
+            reason = request.POST.get("cancel_reason", "Clinical adjustment")
+            if not rx_id or not rx_id.isdigit():
+                messages.error(request, "Prescription ID required for cancellation.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            try:
+                res = PrescriptionService.cancel_prescription(
+                    prescription_id=int(rx_id),
+                    reason=reason,
+                    requesting_user_id=request.user.id,
+                    user_roles=request.user.role_names,
+                    ip_address=client_ip
+                )
+                messages.success(request, f"Prescription #{res['prescription_number']} has been cancelled.")
+            except Exception as e:
+                messages.error(request, f"Could not cancel prescription: {str(e)}")
+            return redirect(f"/doctor/consultation/{appointment_id}/")
+
+        # Action: ADD AMENDMENT
+        elif action == "add_amendment":
+            if not consultation or consultation.status != "COMPLETED":
+                messages.error(request, "Amendments can only be appended to completed consultations.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            amend_form = ConsultationAmendmentForm(request.POST)
+            if amend_form.is_valid():
+                reason = amend_form.cleaned_data["reason"]
+                amendment_note = amend_form.cleaned_data["amendment_note"]
+                try:
+                    ConsultationService.add_amendment(
+                        consultation_id=consultation.id,
+                        amendment_note=amendment_note,
+                        reason=reason,
+                        requesting_user_id=request.user.id,
+                        user_roles=request.user.role_names,
+                        ip_address=client_ip
+                    )
+                    messages.success(request, "Clinical amendment attached to consultation successfully.")
+                except Exception as e:
+                    messages.error(request, f"Error adding amendment: {str(e)}")
+            else:
+                messages.error(request, "Please provide all required amendment fields.")
+            return redirect(f"/doctor/consultation/{appointment_id}/")
+
+    # 5. GET Request: Prepare Workspace Data
+    # Calculate patient age
+    patient_age = None
+    if apt.patient.date_of_birth:
+        today = timezone.localdate() if hasattr(timezone, "localdate") else date.today()
+        dob = apt.patient.date_of_birth
+        patient_age = today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
+    # Form defaults
+    initial_doc = {}
+    if consultation:
+        initial_doc = {
+            "chief_complaint": consultation.chief_complaint,
+            "examination_notes": consultation.examination_notes,
+            "diagnosis": consultation.diagnosis,
+            "treatment_plan": consultation.treatment_plan,
+        }
+    else:
+        initial_doc = {
+            "chief_complaint": apt.reason_for_visit or "",
+        }
+    doc_form = ConsultationDocumentationForm(initial=initial_doc)
+    amendment_form = ConsultationAmendmentForm()
+
+    # Prescriptions and amendments
+    amendments = []
+    draft_prescription = None
+    issued_prescriptions = []
+    cancelled_prescriptions = []
+
+    if consultation:
+        amendments = list(consultation.amendments.select_related("amended_by").order_by("-created_at"))
+        all_rx = list(consultation.prescriptions.prefetch_related("items").order_by("-created_at"))
+        for rx in all_rx:
+            if rx.status == "DRAFT":
+                draft_prescription = rx
+            elif rx.status == "ISSUED":
+                issued_prescriptions.append(rx)
+            elif rx.status == "CANCELLED":
+                cancelled_prescriptions.append(rx)
+
+    context = {
+        "title": f"Consultation Workspace | Dr. {request.user.username}",
+        "appointment": apt,
+        "patient": apt.patient,
+        "patient_age": patient_age,
+        "consultation": consultation,
+        "doc_form": doc_form,
+        "amendment_form": amendment_form,
+        "amendments": amendments,
+        "draft_prescription": draft_prescription,
+        "issued_prescriptions": issued_prescriptions,
+        "cancelled_prescriptions": cancelled_prescriptions,
+        "can_start": apt.status == "CONFIRMED" and not consultation,
+        "is_in_progress": consultation is not None and consultation.status == "IN_PROGRESS",
+        "is_completed": consultation is not None and consultation.status == "COMPLETED",
+    }
+    return render(request, "doctor/consultation_workspace.html", context)
+
+
+# -----------------------------------------------------------------------------
+# Phase 4 Step 4B: Patient Medical History & Consultation Records Views
+# -----------------------------------------------------------------------------
+
+@login_required
+@role_required(RoleEnum.PATIENT.value, allow_admin=False)
+def patient_history_view(request):
+    """
+    Patient Medical History Portal.
+    Displays patient's personal completed consultations, diagnoses, doctor treatment plans,
+    and verified amendments with pagination. In-progress/draft consultations are strictly excluded.
+    """
+    profile = ProfileService.get_or_create_patient_profile(request.user.id)
+    pat_id = profile["id"] if isinstance(profile, dict) else profile.id
+
+    page_num = 1
+    page_param = request.GET.get("page")
+    if page_param and page_param.isdigit():
+        page_num = max(1, int(page_param))
+
+    history_data = ConsultationService.get_patient_clinical_history(
+        patient_id=pat_id,
+        requesting_user_id=request.user.id,
+        user_roles=request.user.role_names,
+        page=page_num,
+        page_size=10,
+        ip_address=_get_client_ip(request)
+    )
+
+    total_consultations = history_data["total_consultations"]
+    page_size = history_data["page_size"]
+    total_pages = (total_consultations + page_size - 1) // page_size if total_consultations > 0 else 1
+
+    context = {
+        "title": "My Medical Records | MediConnect",
+        "profile": profile,
+        "consultations": history_data["consultations"],
+        "prescriptions": history_data["prescriptions"],
+        "total_consultations": total_consultations,
+        "current_page": page_num,
+        "total_pages": total_pages,
+        "has_prev": page_num > 1,
+        "has_next": page_num < total_pages,
+        "prev_page": page_num - 1,
+        "next_page": page_num + 1,
+    }
+    return render(request, "patient/history.html", context)
+
+
+@login_required
+@role_required(RoleEnum.PATIENT.value, allow_admin=False)
+def patient_consultation_detail_view(request, consultation_id):
+    """
+    Patient Consultation Record Details View.
+    Displays comprehensive clinical findings, diagnoses, treatment advice, addenda,
+    and issued prescriptions for a completed consultation.
+    Enforces server-side ownership and guarantees non-completed records are inaccessible.
+    """
+    client_ip = _get_client_ip(request)
+
+    try:
+        consultation = ConsultationService.get_consultation(
+            consultation_id=consultation_id,
+            requesting_user_id=request.user.id,
+            user_roles=request.user.role_names,
+            ip_address=client_ip
+        )
+    except ValueError:
+        raise Http404("Consultation record not found.")
+    except PermissionDenied:
+        raise
+
+    # Double-check completed status: patients can never view in-progress or draft notes
+    if consultation.get("status") != "COMPLETED":
+        ClinicalAuditService.log_clinical_event(
+            action="CONSULTATION_READ",
+            resource_type="Consultation",
+            resource_id=str(consultation_id),
+            actor_id=request.user.id,
+            actor_role=RoleEnum.PATIENT.value,
+            patient_id=consultation.get("patient_id"),
+            ip_address=client_ip,
+            outcome="DENIED",
+            metadata={"reason": "Patient attempted to access non-completed consultation record."}
+        )
+        raise PermissionDenied("Access Denied: In-progress clinical consultations cannot be viewed by patients.")
+
+    # Fetch associated issued prescriptions for this consultation
+    from apps.core.models import Prescription
+    encounter_prescriptions = list(
+        Prescription.objects.filter(consultation_id=consultation_id)
+        .exclude(status="DRAFT")
+        .prefetch_related("items")
+        .order_by("-created_at")
+    )
+
+    context = {
+        "title": f"Consultation Record #{consultation['id']} | MediConnect",
+        "consultation": consultation,
+        "amendments": consultation.get("amendments", []),
+        "prescriptions": encounter_prescriptions,
+    }
+    return render(request, "patient/consultation_detail.html", context)
+
+
+@login_required
+@role_required(RoleEnum.PATIENT.value, allow_admin=False)
+def patient_prescriptions_view(request):
+    """
+    Patient Electronic Prescriptions Portal.
+    Displays patient's official issued prescriptions and medication line-items.
+    Drafts are strictly excluded; cancelled prescriptions are clearly separated.
+    """
+    all_rx = PrescriptionService.list_prescriptions(
+        requesting_user_id=request.user.id,
+        user_roles=request.user.role_names
+    )
+
+    active_prescriptions = [p for p in all_rx if p.get("status") == "ISSUED"]
+    cancelled_prescriptions = [p for p in all_rx if p.get("status") == "CANCELLED"]
+
+    context = {
+        "title": "My Electronic Prescriptions | MediConnect",
+        "active_prescriptions": active_prescriptions,
+        "cancelled_prescriptions": cancelled_prescriptions,
+        "total_active": len(active_prescriptions),
+        "total_cancelled": len(cancelled_prescriptions),
+    }
+    return render(request, "patient/prescriptions.html", context)
+
+
+# -----------------------------------------------------------------------------
+# Phase 4 Step 4C: Digital Prescription Document Downloads
+# -----------------------------------------------------------------------------
+
+@login_required
+@role_required(RoleEnum.PATIENT.value, allow_admin=False)
+def patient_prescription_download_view(request, prescription_id):
+    """
+    Securely downloads an official signed prescription PDF for the authenticated patient.
+    Enforces patient ownership, performs SHA-256 integrity verification,
+    streams the file as an attachment, and sets strict no-store headers.
+    """
+    client_ip = _get_client_ip(request)
+
+    try:
+        doc_info = PrescriptionDocumentService.get_document_for_download(
+            prescription_id=prescription_id,
+            requesting_user_id=request.user.id,
+            user_roles=request.user.role_names,
+            ip_address=client_ip
+        )
+    except PermissionDenied:
+        raise
+    except FileNotFoundError:
+        raise Http404("Prescription document file is currently unavailable.")
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("/patient/prescriptions/")
+    except Exception as e:
+        messages.error(request, f"Document download error: {str(e)}")
+        return redirect("/patient/prescriptions/")
+
+    response = FileResponse(
+        open(doc_info["file_path"], "rb"),
+        as_attachment=True,
+        filename=doc_info["filename"],
+        content_type=doc_info["content_type"]
+    )
+    response["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
+    response["Pragma"] = "no-cache"
+    response["Expires"] = "0"
+    return response
+
+
+@login_required
+@role_required(RoleEnum.DOCTOR.value)
+def doctor_prescription_download_view(request, prescription_id):
+    """
+    Securely downloads an official signed prescription PDF for the prescribing doctor.
+    Enforces assigned doctor authorization, performs SHA-256 integrity verification,
+    streams the file as an attachment, and sets strict no-store headers.
+    """
+    client_ip = _get_client_ip(request)
+
+    try:
+        doc_info = PrescriptionDocumentService.get_document_for_download(
+            prescription_id=prescription_id,
+            requesting_user_id=request.user.id,
+            user_roles=request.user.role_names,
+            ip_address=client_ip
+        )
+    except PermissionDenied:
+        raise
+    except FileNotFoundError:
+        raise Http404("Prescription document file is currently unavailable.")
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("/doctor/dashboard/")
+    except Exception as e:
+        messages.error(request, f"Document download error: {str(e)}")
+        return redirect("/doctor/dashboard/")
+
+    response = FileResponse(
+        open(doc_info["file_path"], "rb"),
+        as_attachment=True,
+        filename=doc_info["filename"],
+        content_type=doc_info["content_type"]
+    )
+    response["Cache-Control"] = "private, no-cache, no-store, must-revalidate"
+    response["Pragma"] = "no-cache"
+    response["Expires"] = "0"
+    return response

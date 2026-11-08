@@ -265,4 +265,144 @@ CREATE TABLE IF NOT EXISTS `appointments` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
+-- 16. Consultations Table
+CREATE TABLE IF NOT EXISTS `consultations` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `appointment_id` BIGINT NOT NULL UNIQUE,
+  `patient_id` BIGINT NOT NULL,
+  `doctor_id` BIGINT NOT NULL,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'IN_PROGRESS',
+  `chief_complaint` LONGTEXT NOT NULL,
+  `examination_notes` LONGTEXT NOT NULL,
+  `diagnosis` LONGTEXT NOT NULL,
+  `treatment_plan` LONGTEXT NOT NULL,
+  `started_at` DATETIME(6) NOT NULL,
+  `completed_at` DATETIME(6) NULL,
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL,
+  CONSTRAINT `fk_consultations_appointment` FOREIGN KEY (`appointment_id`) REFERENCES `appointments` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_consultations_patient` FOREIGN KEY (`patient_id`) REFERENCES `patient_profiles` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_consultations_doctor` FOREIGN KEY (`doctor_id`) REFERENCES `doctor_profiles` (`id`) ON DELETE RESTRICT,
+  INDEX `idx_consultations_doctor_status` (`doctor_id`, `status`),
+  INDEX `idx_consultations_patient_status` (`patient_id`, `status`),
+  INDEX `idx_consultations_status_completed` (`status`, `completed_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 17. Consultation Amendments Table
+CREATE TABLE IF NOT EXISTS `consultation_amendments` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `consultation_id` BIGINT NOT NULL,
+  `amended_by_id` BIGINT NOT NULL,
+  `amendment_note` LONGTEXT NOT NULL,
+  `reason` VARCHAR(255) NOT NULL,
+  `created_at` DATETIME(6) NOT NULL,
+  CONSTRAINT `fk_consultation_amendments_consultation` FOREIGN KEY (`consultation_id`) REFERENCES `consultations` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_consultation_amendments_user` FOREIGN KEY (`amended_by_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT,
+  INDEX `idx_amendments_consultation` (`consultation_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 18. Prescriptions Table
+CREATE TABLE IF NOT EXISTS `prescriptions` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `consultation_id` BIGINT NOT NULL,
+  `patient_id` BIGINT NOT NULL,
+  `doctor_id` BIGINT NOT NULL,
+  `prescription_number` VARCHAR(64) NOT NULL UNIQUE,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+  `clinical_notes` LONGTEXT NOT NULL,
+  `issued_at` DATETIME(6) NULL,
+  `cancellation_reason` LONGTEXT NOT NULL,
+  `cancelled_at` DATETIME(6) NULL,
+  `cancelled_by_id` BIGINT NULL,
+  `created_at` DATETIME(6) NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL,
+  CONSTRAINT `fk_prescriptions_consultation` FOREIGN KEY (`consultation_id`) REFERENCES `consultations` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_prescriptions_patient` FOREIGN KEY (`patient_id`) REFERENCES `patient_profiles` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_prescriptions_doctor` FOREIGN KEY (`doctor_id`) REFERENCES `doctor_profiles` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_prescriptions_cancelled_by` FOREIGN KEY (`cancelled_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
+  INDEX `idx_prescriptions_patient_status` (`patient_id`, `status`),
+  INDEX `idx_prescriptions_doctor_status` (`doctor_id`, `status`),
+  INDEX `idx_prescriptions_consultation_status` (`consultation_id`, `status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 19. Prescription Items Table
+CREATE TABLE IF NOT EXISTS `prescription_items` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `prescription_id` BIGINT NOT NULL,
+  `medication_name` VARCHAR(200) NOT NULL,
+  `strength` VARCHAR(100) NOT NULL,
+  `dosage` VARCHAR(100) NOT NULL,
+  `route` VARCHAR(50) NOT NULL DEFAULT 'Oral',
+  `frequency` VARCHAR(100) NOT NULL,
+  `duration` VARCHAR(100) NOT NULL,
+  `quantity` VARCHAR(50) NOT NULL,
+  `instructions` LONGTEXT NOT NULL,
+  `created_at` DATETIME(6) NOT NULL,
+  CONSTRAINT `fk_prescription_items_prescription` FOREIGN KEY (`prescription_id`) REFERENCES `prescriptions` (`id`) ON DELETE RESTRICT,
+  INDEX `idx_prescription_items_med_name` (`medication_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 20. Prescription Documents Table
+CREATE TABLE IF NOT EXISTS `prescription_documents` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `prescription_id` BIGINT NOT NULL UNIQUE,
+  `document_uuid` CHAR(32) NOT NULL UNIQUE,
+  `file_path` VARCHAR(500) NOT NULL,
+  `file_checksum_sha256` VARCHAR(64) NOT NULL,
+  `file_size_bytes` BIGINT NOT NULL DEFAULT 0,
+  `generated_at` DATETIME(6) NOT NULL,
+  `generated_by_id` BIGINT NULL,
+  CONSTRAINT `fk_prescription_documents_prescription` FOREIGN KEY (`prescription_id`) REFERENCES `prescriptions` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_prescription_documents_user` FOREIGN KEY (`generated_by_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 21. Clinical Audit Logs Table
+CREATE TABLE IF NOT EXISTS `clinical_audit_logs` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  `actor_id` BIGINT NULL,
+  `actor_username` VARCHAR(150) NOT NULL,
+  `actor_role` VARCHAR(50) NOT NULL,
+  `action` VARCHAR(64) NOT NULL,
+  `resource_type` VARCHAR(64) NOT NULL,
+  `resource_id` VARCHAR(128) NOT NULL,
+  `patient_id` BIGINT NULL,
+  `ip_address` VARCHAR(39) NULL,
+  `timestamp` DATETIME(6) NOT NULL,
+  `outcome` VARCHAR(20) NOT NULL DEFAULT 'SUCCESS',
+  `metadata` JSON NOT NULL,
+  INDEX `idx_clinical_audit_resource` (`resource_type`, `resource_id`),
+  INDEX `idx_clinical_audit_actor` (`actor_id`, `action`),
+  INDEX `idx_clinical_audit_patient` (`patient_id`, `timestamp`),
+  INDEX `idx_clinical_audit_action` (`action`),
+  INDEX `idx_clinical_audit_outcome` (`outcome`),
+  INDEX `idx_clinical_audit_timestamp` (`timestamp`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- 22. Clinical Audit Log Immutability Triggers
+-- Note: Requires DBA execution on MySQL 8.4 with binary logging enabled:
+--       SET GLOBAL log_bin_trust_function_creators = 1;
+-- DELIMITER //
+-- CREATE TRIGGER `trg_clinical_audit_no_update`
+-- BEFORE UPDATE ON `clinical_audit_logs`
+-- FOR EACH ROW
+-- BEGIN
+--     SIGNAL SQLSTATE '45000'
+--         SET MESSAGE_TEXT = 'ClinicalAuditLog records are append-only and cannot be updated.';
+-- END //
+-- CREATE TRIGGER `trg_clinical_audit_no_delete`
+-- BEFORE DELETE ON `clinical_audit_logs`
+-- FOR EACH ROW
+-- BEGIN
+--     SIGNAL SQLSTATE '45000'
+--         SET MESSAGE_TEXT = 'ClinicalAuditLog records are append-only and cannot be deleted.';
+-- END //
+-- DELIMITER ;
+
+
 

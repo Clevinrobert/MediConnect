@@ -389,7 +389,7 @@ class AppointmentService:
         from apps.core.models import Appointment
 
         qs = (
-            Appointment.objects.select_related("patient__user", "doctor__user", "doctor__department")
+            Appointment.objects.select_related("patient__user", "doctor__user", "doctor__department", "consultation")
             .order_by("-appointment_date", "-start_time")
         )
 
@@ -415,7 +415,13 @@ class AppointmentService:
             today = timezone.localdate() if hasattr(timezone, "localdate") else date.today()
             qs = qs.filter(appointment_date__gte=today, status__in=["CONFIRMED", "PENDING"])
 
-        return [AppointmentService._serialize_appointment(a) for a in qs]
+        is_admin_operational = (
+            RoleEnum.ADMIN.value in user_roles
+            and RoleEnum.DOCTOR.value not in user_roles
+            and RoleEnum.PATIENT.value not in user_roles
+        )
+
+        return [AppointmentService._serialize_appointment(a, is_admin_operational=is_admin_operational) for a in qs]
 
     @staticmethod
     def _validate_appointment_access(apt, requesting_user_id: int, user_roles: List[str]) -> None:
@@ -431,8 +437,18 @@ class AppointmentService:
             raise PermissionDenied("Access Denied: You do not have permission to view or modify this appointment.")
 
     @staticmethod
-    def _serialize_appointment(a) -> Dict[str, Any]:
+    def _serialize_appointment(a, is_admin_operational: bool = False) -> Dict[str, Any]:
         dept_name = a.doctor.department.name if (a.doctor and a.doctor.department) else "General"
+        consultation_id = None
+        consultation_status = None
+        if not is_admin_operational:
+            try:
+                if hasattr(a, "consultation") and a.consultation:
+                    consultation_id = a.consultation.id
+                    consultation_status = a.consultation.status
+            except Exception:
+                pass
+
         return {
             "id": a.id,
             "patient_id": a.patient_id,
@@ -446,7 +462,9 @@ class AppointmentService:
             "end_time": a.end_time.strftime("%H:%M"),
             "appointment_type": a.appointment_type,
             "status": a.status,
-            "reason_for_visit": a.reason_for_visit,
+            "consultation_id": consultation_id,
+            "consultation_status": consultation_status,
+            "reason_for_visit": None if is_admin_operational else a.reason_for_visit,
             "cancellation_reason": a.cancellation_reason,
             "created_at": a.created_at.isoformat() if a.created_at else None,
             "updated_at": a.updated_at.isoformat() if a.updated_at else None,

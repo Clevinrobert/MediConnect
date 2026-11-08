@@ -5,6 +5,7 @@ doctor schedules, breaks, holidays, unavailable periods, and appointments.
 Authoritative schema definitions managed via Django ORM migrations.
 """
 
+import uuid
 from django.db import models
 from django.conf import settings
 
@@ -382,6 +383,7 @@ class Appointment(models.Model):
     STATUS_CHOICES = [
         ("PENDING", "Pending"),
         ("CONFIRMED", "Confirmed"),
+        ("IN_PROGRESS", "In Progress"),
         ("COMPLETED", "Completed"),
         ("CANCELLED", "Cancelled"),
         ("NO_SHOW", "No Show"),
@@ -446,3 +448,272 @@ class Appointment(models.Model):
 
     def __str__(self):
         return f"Apt #{self.id}: {self.patient.user.username} with Dr. {self.doctor.user.username} on {self.appointment_date} ({self.start_time.strftime('%H:%M')}-{self.end_time.strftime('%H:%M')}) [{self.status}]"
+
+
+# =============================================================================
+# Phase 4: Clinical Consultations, Medical Records & Digital Prescriptions
+# =============================================================================
+
+class Consultation(models.Model):
+    """
+    Clinical consultation record for an appointment.
+    Represents the encounter between an assigned Doctor and Patient.
+    One-to-one relationship with Appointment.
+    """
+    STATUS_CHOICES = [
+        ("IN_PROGRESS", "In Progress"),
+        ("COMPLETED", "Completed"),
+    ]
+
+    id = models.BigAutoField(primary_key=True)
+    appointment = models.OneToOneField(
+        Appointment,
+        on_delete=models.PROTECT,
+        related_name="consultation"
+    )
+    patient = models.ForeignKey(
+        PatientProfile,
+        on_delete=models.PROTECT,
+        related_name="consultations"
+    )
+    doctor = models.ForeignKey(
+        DoctorProfile,
+        on_delete=models.PROTECT,
+        related_name="consultations"
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="IN_PROGRESS",
+        db_index=True
+    )
+    chief_complaint = models.TextField(blank=True, default="")
+    examination_notes = models.TextField(blank=True, default="")
+    diagnosis = models.TextField(blank=True, default="")
+    treatment_plan = models.TextField(blank=True, default="")
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "consultations"
+        verbose_name = "Clinical Consultation"
+        verbose_name_plural = "Clinical Consultations"
+        ordering = ["-started_at"]
+        indexes = [
+            models.Index(fields=["doctor", "status"]),
+            models.Index(fields=["patient", "status"]),
+            models.Index(fields=["status", "completed_at"]),
+        ]
+
+    def __str__(self):
+        return f"Consultation #{self.id} for Apt #{self.appointment_id} - Dr. {self.doctor.user.username} with {self.patient.user.username} [{self.status}]"
+
+
+class ConsultationAmendment(models.Model):
+    """
+    Auditable addendum/revision to a completed consultation.
+    Preserves original consultation notes from being silently overwritten.
+    """
+    id = models.BigAutoField(primary_key=True)
+    consultation = models.ForeignKey(
+        Consultation,
+        on_delete=models.PROTECT,
+        related_name="amendments"
+    )
+    amended_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="consultation_amendments"
+    )
+    amendment_note = models.TextField()
+    reason = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "consultation_amendments"
+        verbose_name = "Consultation Amendment"
+        verbose_name_plural = "Consultation Amendments"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["consultation", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"Amendment #{self.id} on Consultation #{self.consultation_id} by {self.amended_by.username}"
+
+
+class Prescription(models.Model):
+    """
+    Electronic medical prescription issued by a Doctor during a Consultation.
+    Lifecycle: DRAFT -> ISSUED -> CANCELLED.
+    Issued prescriptions are immutable and cannot be silently modified.
+    """
+    STATUS_CHOICES = [
+        ("DRAFT", "Draft"),
+        ("ISSUED", "Issued"),
+        ("CANCELLED", "Cancelled"),
+    ]
+
+    id = models.BigAutoField(primary_key=True)
+    consultation = models.ForeignKey(
+        Consultation,
+        on_delete=models.PROTECT,
+        related_name="prescriptions"
+    )
+    patient = models.ForeignKey(
+        PatientProfile,
+        on_delete=models.PROTECT,
+        related_name="prescriptions"
+    )
+    doctor = models.ForeignKey(
+        DoctorProfile,
+        on_delete=models.PROTECT,
+        related_name="prescriptions"
+    )
+    prescription_number = models.CharField(
+        max_length=64,
+        unique=True,
+        db_index=True
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="DRAFT",
+        db_index=True
+    )
+    clinical_notes = models.TextField(blank=True, default="")
+    issued_at = models.DateTimeField(null=True, blank=True)
+    cancellation_reason = models.TextField(blank=True, default="")
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="cancelled_prescriptions"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "prescriptions"
+        verbose_name = "Prescription"
+        verbose_name_plural = "Prescriptions"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["patient", "status"]),
+            models.Index(fields=["doctor", "status"]),
+            models.Index(fields=["consultation", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Prescription {self.prescription_number} ({self.status}) for {self.patient.user.username}"
+
+
+class PrescriptionItem(models.Model):
+    """
+    Individual medication item prescribed as part of an electronic prescription.
+    """
+    id = models.BigAutoField(primary_key=True)
+    prescription = models.ForeignKey(
+        Prescription,
+        on_delete=models.PROTECT,
+        related_name="items"
+    )
+    medication_name = models.CharField(max_length=200, db_index=True)
+    strength = models.CharField(max_length=100, blank=True, default="")
+    dosage = models.CharField(max_length=100)
+    route = models.CharField(max_length=50, default="Oral")
+    frequency = models.CharField(max_length=100)
+    duration = models.CharField(max_length=100)
+    quantity = models.CharField(max_length=50)
+    instructions = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "prescription_items"
+        verbose_name = "Prescription Item"
+        verbose_name_plural = "Prescription Items"
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.medication_name} ({self.dosage}, {self.frequency}) - Rx #{self.prescription.prescription_number}"
+
+
+class PrescriptionDocument(models.Model):
+    """
+    Generated PDF document metadata and protected filesystem storage tracking.
+    """
+    id = models.BigAutoField(primary_key=True)
+    prescription = models.OneToOneField(
+        Prescription,
+        on_delete=models.PROTECT,
+        related_name="document"
+    )
+    document_uuid = models.UUIDField(
+        default=uuid.uuid4,
+        unique=True,
+        db_index=True
+    )
+    file_path = models.CharField(max_length=500)
+    file_checksum_sha256 = models.CharField(max_length=64)
+    file_size_bytes = models.BigIntegerField(default=0)
+    generated_at = models.DateTimeField(auto_now_add=True)
+    generated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True
+    )
+
+    class Meta:
+        db_table = "prescription_documents"
+        verbose_name = "Prescription Document"
+        verbose_name_plural = "Prescription Documents"
+        ordering = ["-generated_at"]
+
+    def __str__(self):
+        return f"Document {self.document_uuid} for Rx #{self.prescription.prescription_number}"
+
+
+class ClinicalAuditLog(models.Model):
+    """
+    Append-only clinical audit log recording all reads, writes, and document access.
+    Modifications and deletions are blocked at the application/model level.
+    """
+    id = models.BigAutoField(primary_key=True)
+    actor_id = models.BigIntegerField(null=True, blank=True, db_index=True)
+    actor_username = models.CharField(max_length=150, blank=True, default="")
+    actor_role = models.CharField(max_length=50, blank=True, default="")
+    action = models.CharField(max_length=64, db_index=True)
+    resource_type = models.CharField(max_length=64, db_index=True)
+    resource_id = models.CharField(max_length=128)
+    patient_id = models.BigIntegerField(null=True, blank=True, db_index=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
+    outcome = models.CharField(max_length=20, default="SUCCESS", db_index=True)
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        db_table = "clinical_audit_logs"
+        verbose_name = "Clinical Audit Log"
+        verbose_name_plural = "Clinical Audit Logs"
+        ordering = ["-timestamp"]
+        indexes = [
+            models.Index(fields=["resource_type", "resource_id"]),
+            models.Index(fields=["actor_id", "action"]),
+            models.Index(fields=["patient_id", "timestamp"]),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise PermissionError("ClinicalAuditLog records are append-only and cannot be updated.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError("ClinicalAuditLog records cannot be deleted.")
+
+    def __str__(self):
+        return f"Audit #{self.id}: {self.actor_username} [{self.action}] on {self.resource_type}:{self.resource_id} ({self.outcome})"
