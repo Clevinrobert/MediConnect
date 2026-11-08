@@ -395,33 +395,173 @@ def doctors_directory_view(request):
 @login_required
 @role_required(RoleEnum.ADMIN.value)
 def admin_departments_view(request):
-    """Manage hospital clinical departments and specialities."""
+    """
+    Hospital Administrator Department, Speciality, and Doctor Affiliation Management.
+    Provides complete lifecycle control: creation, editing, active status toggle,
+    relationship validation, and doctor department/speciality assignments.
+    """
     if request.method == "POST":
         action = request.POST.get("action")
         try:
             if action == "create_department":
-                name = request.POST.get("name", "")
-                code = request.POST.get("code", "")
-                desc = request.POST.get("description", "")
-                DepartmentService.create_department(name, code, desc)
-                messages.success(request, f"Department '{name}' created successfully.")
+                name = request.POST.get("name", "").strip()
+                code = request.POST.get("code", "").strip().upper()
+                desc = request.POST.get("description", "").strip()
+                raw_hod = request.POST.get("head_of_department_id")
+                hod_id = int(raw_hod) if raw_hod and raw_hod.isdigit() else None
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true" or "is_active" not in request.POST
+                DepartmentService.create_department(
+                    name=name,
+                    code=code,
+                    description=desc,
+                    head_of_department_id=hod_id,
+                    is_active=is_active
+                )
+                messages.success(request, f"Department '{name}' ({code}) created successfully.")
+
+            elif action == "edit_department":
+                dept_id = int(request.POST.get("department_id"))
+                name = request.POST.get("name", "").strip()
+                code = request.POST.get("code", "").strip().upper()
+                desc = request.POST.get("description", "").strip()
+                raw_hod = request.POST.get("head_of_department_id")
+                hod_id = int(raw_hod) if raw_hod and raw_hod.isdigit() else None
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true"
+                DepartmentService.update_department(
+                    department_id=dept_id,
+                    name=name,
+                    code=code,
+                    description=desc,
+                    head_of_department_id=hod_id,
+                    is_active=is_active
+                )
+                messages.success(request, f"Department '{name}' ({code}) updated successfully.")
+
+            elif action == "toggle_department_status":
+                dept_id = int(request.POST.get("department_id"))
+                target_status = request.POST.get("target_status", "").lower() == "true"
+                updated_dept = DepartmentService.set_department_status(dept_id, target_status)
+                status_label = "Active" if target_status else "Inactive"
+                messages.success(request, f"Department '{updated_dept['name']}' status set to {status_label}.")
+
             elif action == "create_speciality":
                 dept_id = int(request.POST.get("department_id"))
-                name = request.POST.get("name", "")
-                code = request.POST.get("code", "")
-                desc = request.POST.get("description", "")
-                DepartmentService.create_speciality(name, code, dept_id, desc)
-                messages.success(request, f"Speciality '{name}' created successfully.")
-        except Exception as e:
-            messages.error(request, f"Failed to perform action: {str(e)}")
-        return redirect("/admin/departments/")
+                name = request.POST.get("name", "").strip()
+                code = request.POST.get("code", "").strip().upper()
+                desc = request.POST.get("description", "").strip()
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true" or "is_active" not in request.POST
+                DepartmentService.create_speciality(
+                    name=name,
+                    code=code,
+                    department_id=dept_id,
+                    description=desc,
+                    is_active=is_active
+                )
+                messages.success(request, f"Speciality '{name}' ({code}) created successfully.")
 
-    departments = DepartmentService.list_departments()
-    specialities = DepartmentService.list_specialities()
+            elif action == "edit_speciality":
+                spec_id = int(request.POST.get("speciality_id"))
+                dept_id = int(request.POST.get("department_id"))
+                name = request.POST.get("name", "").strip()
+                code = request.POST.get("code", "").strip().upper()
+                desc = request.POST.get("description", "").strip()
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true"
+                DepartmentService.update_speciality(
+                    speciality_id=spec_id,
+                    name=name,
+                    code=code,
+                    department_id=dept_id,
+                    description=desc,
+                    is_active=is_active
+                )
+                messages.success(request, f"Speciality '{name}' ({code}) updated successfully.")
+
+            elif action == "toggle_speciality_status":
+                spec_id = int(request.POST.get("speciality_id"))
+                target_status = request.POST.get("target_status", "").lower() == "true"
+                updated_spec = DepartmentService.set_speciality_status(spec_id, target_status)
+                status_label = "Active" if target_status else "Inactive"
+                messages.success(request, f"Speciality '{updated_spec['name']}' status set to {status_label}.")
+
+            elif action == "assign_doctor_department":
+                doc_id = int(request.POST.get("doctor_id"))
+                raw_dept = request.POST.get("department_id")
+                dept_id = int(raw_dept) if raw_dept and raw_dept.isdigit() else None
+                res = DepartmentService.assign_doctor_department(doc_id, dept_id)
+                messages.success(request, f"{res['doctor_name']} department set to {res['department_name']}.")
+
+            elif action == "assign_doctor_specialities":
+                doc_id = int(request.POST.get("doctor_id"))
+                raw_specs = request.POST.getlist("speciality_ids")
+                spec_ids = [int(s) for s in raw_specs if s.isdigit()]
+                raw_prim = request.POST.get("primary_speciality_id")
+                prim_id = int(raw_prim) if raw_prim and raw_prim.isdigit() else None
+                res = DepartmentService.assign_doctor_specialities(doc_id, spec_ids, prim_id)
+                messages.success(request, f"{res['doctor_name']} assigned {res['speciality_count']} specialities.")
+
+            else:
+                messages.warning(request, f"Unknown action: '{action}'.")
+
+        except ValueError as e:
+            messages.error(request, str(e))
+        except Exception as e:
+            messages.error(request, f"Operation failed: {str(e)}")
+
+        redirect_tab = request.POST.get("current_tab", "")
+        redirect_url = "/admin/departments/"
+        if redirect_tab:
+            redirect_url += f"?tab={redirect_tab}"
+        return redirect(redirect_url)
+
+    # GET handling with filtering & search
+    search_query = request.GET.get("q", "").strip()
+    status_filter_raw = request.GET.get("status", "all").strip().lower()
+    active_tab = request.GET.get("tab", "departments").strip().lower()
+
+    if status_filter_raw == "active":
+        is_active_filter = True
+    elif status_filter_raw == "inactive":
+        is_active_filter = False
+    else:
+        is_active_filter = None
+
+    departments = DepartmentService.list_departments(
+        is_active=is_active_filter,
+        search_query=search_query if search_query else None
+    )
+
+    specialities = DepartmentService.list_specialities(
+        is_active=is_active_filter,
+        search_query=search_query if search_query else None
+    )
+
+    all_departments = DepartmentService.list_departments(is_active=None)
+    all_specialities = DepartmentService.list_specialities(is_active=None)
+    assignable_doctors = DepartmentService.list_assignable_doctors()
+
+    active_dept_count = len([d for d in all_departments if d["is_active"]])
+    active_spec_count = len([s for s in all_specialities if s["is_active"]])
 
     context = {
         "departments": departments,
         "specialities": specialities,
+        "all_departments": all_departments,
+        "active_departments": [d for d in all_departments if d["is_active"]],
+        "all_specialities": all_specialities,
+        "active_specialities": [s for s in all_specialities if s["is_active"]],
+        "doctors": assignable_doctors,
+        "search_query": search_query,
+        "status_filter": status_filter_raw,
+        "active_tab": active_tab,
+        "stats": {
+            "total_departments": len(all_departments),
+            "active_departments": active_dept_count,
+            "inactive_departments": len(all_departments) - active_dept_count,
+            "total_specialities": len(all_specialities),
+            "active_specialities": active_spec_count,
+            "inactive_specialities": len(all_specialities) - active_spec_count,
+            "total_doctors": len(assignable_doctors),
+        }
     }
     return render(request, "admin/departments.html", context)
 

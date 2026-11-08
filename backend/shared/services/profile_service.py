@@ -174,6 +174,7 @@ class ProfileService:
         from apps.core.models import DoctorProfile
         qs = (
             DoctorProfile.objects.filter(is_active=True, user__is_active=True)
+            .filter(Q(department__isnull=True) | Q(department__is_active=True))
             .select_related("user", "department")
             .prefetch_related("specialities")
         )
@@ -187,10 +188,10 @@ class ProfileService:
             )
 
         if department_id:
-            qs = qs.filter(department_id=department_id)
+            qs = qs.filter(department_id=department_id, department__is_active=True)
 
         if speciality_id:
-            qs = qs.filter(specialities__id=speciality_id)
+            qs = qs.filter(specialities__id=speciality_id, specialities__is_active=True)
 
         if telehealth_only:
             qs = qs.filter(is_available_for_telehealth=True)
@@ -205,7 +206,7 @@ class ProfileService:
                 "name": s.name,
                 "code": s.code,
             }
-            for s in profile.specialities.all()
+            for s in profile.specialities.filter(is_active=True)
         ]
         return {
             "id": profile.id,

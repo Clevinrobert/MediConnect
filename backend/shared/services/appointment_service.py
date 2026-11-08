@@ -69,6 +69,12 @@ class AppointmentService:
             if not doctor:
                 raise ValueError(f"Doctor with ID {doctor_id} is not found or inactive.")
 
+            # Reject new booking if the doctor's assigned department is inactive
+            if doctor.department and not doctor.department.is_active:
+                raise ValueError(
+                    f"Cannot book appointment: Attending doctor's assigned department '{doctor.department.name}' is currently inactive."
+                )
+
             patient = PatientProfile.objects.filter(id=patient_id).first()
             if not patient:
                 raise ValueError(f"Patient with ID {patient_id} not found.")

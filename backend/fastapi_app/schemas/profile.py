@@ -52,6 +52,36 @@ class DepartmentCreateSchema(BaseModel):
     head_of_department_id: Optional[int] = None
 
 
+class DepartmentUpdateSchema(BaseModel):
+    name: Optional[str] = Field(None, min_length=2, max_length=100)
+    code: Optional[str] = Field(None, min_length=2, max_length=20)
+    description: Optional[str] = None
+    head_of_department_id: Optional[int] = None
+    is_active: Optional[bool] = None
+
+
+class SpecialityUpdateSchema(BaseModel):
+    name: Optional[str] = Field(None, min_length=2, max_length=100)
+    code: Optional[str] = Field(None, min_length=2, max_length=30)
+    department_id: Optional[int] = None
+    description: Optional[str] = None
+    is_active: Optional[bool] = None
+
+
+class StatusToggleSchema(BaseModel):
+    is_active: bool
+
+
+class DoctorDepartmentAssignSchema(BaseModel):
+    department_id: Optional[int] = None
+
+
+class DoctorSpecialitiesAssignSchema(BaseModel):
+    speciality_ids: List[int]
+    primary_speciality_id: Optional[int] = None
+
+
+
 # -----------------------------------------------------------------------------
 # Doctor Profile Schemas
 # -----------------------------------------------------------------------------

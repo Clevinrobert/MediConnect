@@ -112,3 +112,137 @@ class PrescriptionDraftForm(forms.Form):
         help_text="General patient medication advice (optional).",
     )
 
+
+# =============================================================================
+# Phase 5B: Hospital Administration Forms (Departments & Specialities)
+# =============================================================================
+
+class DepartmentForm(forms.Form):
+    """Administrative form for creating and updating clinical departments."""
+
+    name = forms.CharField(
+        max_length=100,
+        required=True,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Cardiology"}),
+        label="Department Name",
+    )
+    code = forms.CharField(
+        max_length=20,
+        required=True,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. CARDIO"}),
+        label="Department Code",
+    )
+    description = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3, "placeholder": "Scope of clinical practice..."}),
+        label="Description",
+    )
+    head_of_department_id = forms.IntegerField(
+        required=False,
+        widget=forms.HiddenInput(),
+    )
+    is_active = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Active Status",
+    )
+
+    def __init__(self, *args, department_id=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.department_id = department_id
+
+    def clean_name(self):
+        from apps.core.models import Department
+        name = self.cleaned_data.get("name", "").strip()
+        if not name:
+            raise forms.ValidationError("Department name is required.")
+        qs = Department.objects.filter(name__iexact=name)
+        if self.department_id:
+            qs = qs.exclude(id=self.department_id)
+        if qs.exists():
+            raise forms.ValidationError(f"A department named '{name}' already exists.")
+        return name
+
+    def clean_code(self):
+        from apps.core.models import Department
+        code = self.cleaned_data.get("code", "").strip().upper()
+        if not code:
+            raise forms.ValidationError("Department code is required.")
+        qs = Department.objects.filter(code__iexact=code)
+        if self.department_id:
+            qs = qs.exclude(id=self.department_id)
+        if qs.exists():
+            raise forms.ValidationError(f"A department with code '{code}' already exists.")
+        return code
+
+
+class SpecialityForm(forms.Form):
+    """Administrative form for creating and updating medical specialities."""
+
+    name = forms.CharField(
+        max_length=100,
+        required=True,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. Interventional Cardiology"}),
+        label="Speciality Name",
+    )
+    code = forms.CharField(
+        max_length=30,
+        required=True,
+        widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "e.g. CARDIO_INT"}),
+        label="Speciality Code",
+    )
+    department_id = forms.IntegerField(
+        required=True,
+        widget=forms.Select(attrs={"class": "form-control"}),
+        label="Parent Department",
+    )
+    description = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3, "placeholder": "Clinical focus and sub-speciality details..."}),
+        label="Description",
+    )
+    is_active = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Active Status",
+    )
+
+    def __init__(self, *args, speciality_id=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.speciality_id = speciality_id
+
+    def clean_name(self):
+        from apps.core.models import Speciality
+        name = self.cleaned_data.get("name", "").strip()
+        if not name:
+            raise forms.ValidationError("Speciality name is required.")
+        qs = Speciality.objects.filter(name__iexact=name)
+        if self.speciality_id:
+            qs = qs.exclude(id=self.speciality_id)
+        if qs.exists():
+            raise forms.ValidationError(f"A speciality named '{name}' already exists.")
+        return name
+
+    def clean_code(self):
+        from apps.core.models import Speciality
+        code = self.cleaned_data.get("code", "").strip().upper()
+        if not code:
+            raise forms.ValidationError("Speciality code is required.")
+        qs = Speciality.objects.filter(code__iexact=code)
+        if self.speciality_id:
+            qs = qs.exclude(id=self.speciality_id)
+        if qs.exists():
+            raise forms.ValidationError(f"A speciality with code '{code}' already exists.")
+        return code
+
+    def clean_department_id(self):
+        from apps.core.models import Department
+        dept_id = self.cleaned_data.get("department_id")
+        dept = Department.objects.filter(id=dept_id).first()
+        if not dept:
+            raise forms.ValidationError("Selected department does not exist.")
+        if not dept.is_active:
+            raise forms.ValidationError(f"Department '{dept.name}' is inactive. Specialities can only belong to active departments.")
+        return dept_id
+
+

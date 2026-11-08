@@ -411,8 +411,8 @@ def test_concurrent_new_booking_vs_reschedule(target_booking_date):
     reschedule targeting the exact same time slot on the same doctor.
     Verifies that DoctorProfile row locking serializes both paths and exactly one succeeds.
     """
-    dr = DoctorProfile.objects.filter(is_active=True).first()
-    p1 = PatientProfile.objects.first()
+    dr = DoctorProfile.objects.get(user__username="dr_smith")
+    p1 = PatientProfile.objects.get(user__username="patient_john")
     p2_user, _ = User.objects.get_or_create(username="concur_patient_2", email="c2@test.org")
     p2, _ = PatientProfile.objects.get_or_create(user=p2_user)
 
@@ -516,8 +516,8 @@ def test_concurrent_two_reschedules_same_slot(target_booking_date):
     appointments into the exact same destination slot.
     Verifies that lock ordering serializes them and exactly one succeeds.
     """
-    dr = DoctorProfile.objects.filter(is_active=True).first()
-    p1 = PatientProfile.objects.first()
+    dr = DoctorProfile.objects.get(user__username="dr_smith")
+    p1 = PatientProfile.objects.get(user__username="patient_john")
     p2_user, _ = User.objects.get_or_create(username="concur_patient_resched_2", email="c2r@test.org")
     p2, _ = PatientProfile.objects.get_or_create(user=p2_user)
 
@@ -607,8 +607,8 @@ def test_concurrent_reschedule_vs_cancellation(target_booking_date):
     while another thread simultaneously cancels that exact same appointment.
     Verifies that appointment state transitions remain strictly atomic and consistent.
     """
-    dr = DoctorProfile.objects.filter(is_active=True).first()
-    p1 = PatientProfile.objects.first()
+    dr = DoctorProfile.objects.get(user__username="dr_smith")
+    p1 = PatientProfile.objects.get(user__username="patient_john")
 
     Appointment.objects.filter(
         doctor=dr,

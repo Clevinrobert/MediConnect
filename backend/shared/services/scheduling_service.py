@@ -323,6 +323,10 @@ class SchedulingService:
         if not doctor:
             return []
 
+        # If doctor is assigned to an inactive department, no bookable slots are exposed
+        if doctor.department and not doctor.department.is_active:
+            return []
+
         # 1. Full-day holiday check
         if DoctorHoliday.objects.filter(doctor_id=doctor_id, holiday_date=target_date).exists():
             return []

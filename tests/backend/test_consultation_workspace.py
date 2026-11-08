@@ -27,8 +27,8 @@ from shared.permissions.rbac import RoleEnum
 @pytest.fixture
 def workspace_fixture():
     """Provides seed doctors, patient, and test appointment for workspace testing."""
-    dr = DoctorProfile.objects.filter(is_active=True).first()
-    pat = PatientProfile.objects.first()
+    dr = DoctorProfile.objects.get(user__username="dr_smith")
+    pat = PatientProfile.objects.get(user__username="patient_john")
 
     # Second distinct doctor to test IDOR and isolation
     u_other, _ = User.objects.get_or_create(username="workspace_other_dr", email="workspace_other_dr@test.org")
