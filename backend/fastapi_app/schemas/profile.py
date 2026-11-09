@@ -157,3 +157,103 @@ class ReceptionistProfileSchema(BaseModel):
     shift_details: Optional[str] = ""
     created_at: Optional[str] = None
 
+
+# -----------------------------------------------------------------------------
+# Phase 5C: User & Doctor Administration Schemas
+# -----------------------------------------------------------------------------
+class AdminUserResponseSchema(BaseModel):
+    id: int
+    username: str
+    email: EmailStr
+    phone: Optional[str] = ""
+    is_active: bool
+    is_verified: bool
+    roles: List[str]
+    has_patient_profile: bool = False
+    has_doctor_profile: bool = False
+    has_receptionist_profile: bool = False
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class AdminUserCreateSchema(BaseModel):
+    username: str = Field(..., min_length=3, max_length=150)
+    email: EmailStr
+    password: str = Field(..., min_length=8)
+    phone: Optional[str] = ""
+    roles: List[str] = Field(..., min_length=1)
+    is_active: bool = True
+    is_verified: bool = True
+
+
+class AdminUserUpdateSchema(BaseModel):
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = None
+    roles: Optional[List[str]] = None
+    is_active: Optional[bool] = None
+    is_verified: Optional[bool] = None
+
+
+class AdminDoctorSpecialityItemSchema(BaseModel):
+    id: int
+    name: str
+    code: str
+    department_id: Optional[int] = None
+    department_name: Optional[str] = None
+    department_code: Optional[str] = None
+    is_primary: bool = False
+
+
+class AdminDoctorResponseSchema(BaseModel):
+    id: int
+    user_id: int
+    username: str
+    email: EmailStr
+    phone: Optional[str] = ""
+    license_number: str
+    department_id: Optional[int] = None
+    department_name: Optional[str] = None
+    department_code: Optional[str] = None
+    consultation_fee: float
+    bio: Optional[str] = ""
+    qualifications: Optional[str] = ""
+    years_of_experience: int = 0
+    is_available_for_telehealth: bool = True
+    is_active: bool = True
+    primary_speciality_id: Optional[int] = None
+    primary_speciality_name: Optional[str] = None
+    specialities: List[AdminDoctorSpecialityItemSchema] = []
+    created_at: Optional[str] = None
+
+
+class AdminDoctorCreateSchema(BaseModel):
+    username: str = Field(..., min_length=3, max_length=150)
+    email: EmailStr
+    password: str = Field(..., min_length=8)
+    phone: Optional[str] = ""
+    license_number: str = Field(..., min_length=2, max_length=100)
+    department_id: Optional[int] = None
+    speciality_ids: Optional[List[int]] = []
+    primary_speciality_id: Optional[int] = None
+    consultation_fee: float = Field(0.00, ge=0)
+    bio: Optional[str] = ""
+    qualifications: Optional[str] = ""
+    years_of_experience: int = Field(0, ge=0)
+    is_available_for_telehealth: bool = True
+    is_active: bool = True
+
+
+class AdminDoctorUpdateSchema(BaseModel):
+    email: Optional[EmailStr] = None
+    phone: Optional[str] = None
+    license_number: Optional[str] = None
+    department_id: Optional[int] = None
+    speciality_ids: Optional[List[int]] = None
+    primary_speciality_id: Optional[int] = None
+    consultation_fee: Optional[float] = Field(None, ge=0)
+    bio: Optional[str] = None
+    qualifications: Optional[str] = None
+    years_of_experience: Optional[int] = Field(None, ge=0)
+    is_available_for_telehealth: Optional[bool] = None
+    is_active: Optional[bool] = None
+

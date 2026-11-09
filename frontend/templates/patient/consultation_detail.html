@@ -19,7 +19,7 @@
             </div>
             <div>
                 <span class="role-badge badge-doctor" style="padding: 0.4rem 0.85rem; font-size: 0.85rem;">
-                    ✅ Finalized &amp; Locked
+                    Finalized & Locked
                 </span>
             </div>
         </div>
@@ -98,7 +98,7 @@
     <!-- Consultation Amendments Section -->
     <div style="margin-bottom: 2rem;">
         <h3 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
-            <span>📝</span>
+            
             <span>Clinical Addenda &amp; Amendments ({{ amendments|length }})</span>
         </h3>
 
@@ -133,7 +133,7 @@
     <!-- Associated Prescriptions Section -->
     <div style="margin-bottom: 1.5rem;">
         <h3 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
-            <span>💊</span>
+            
             <span>Associated Prescriptions ({{ prescriptions|length }})</span>
         </h3>
 
@@ -201,7 +201,7 @@
                     {% if rx.status == "ISSUED" %}
                         <div style="margin-top: 0.85rem; text-align: right;">
                             <a href="/patient/prescriptions/{{ rx.id }}/download/" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.35rem 0.75rem; display: inline-flex; align-items: center; gap: 0.35rem;">
-                                <span>📥</span>
+                                
                                 <span>Download Prescription PDF</span>
                             </a>
                         </div>

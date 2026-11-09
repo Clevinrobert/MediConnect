@@ -139,16 +139,31 @@ def document_fixture():
         completed_at=timezone.now()
     )
 
-    return {
-        "doctor1": dr1,
-        "doctor2": dr2,
-        "patient1": pat1,
-        "patient2": pat2,
-        "receptionist": u_rec,
-        "admin": u_adm,
-        "consultation1": cons1,
-        "consultation2": cons2,
-    }
+    try:
+        yield {
+            "doctor1": dr1,
+            "doctor2": dr2,
+            "patient1": pat1,
+            "patient2": pat2,
+            "receptionist": u_rec,
+            "admin": u_adm,
+            "consultation1": cons1,
+            "consultation2": cons2,
+        }
+    finally:
+        from apps.core.models import (
+            Prescription,
+            PrescriptionItem,
+            PrescriptionDocument,
+        )
+        p_ids = list(Prescription.objects.filter(consultation_id__in=[cons1.id, cons2.id]).values_list("id", flat=True))
+        if p_ids:
+            PrescriptionDocument.objects.filter(prescription_id__in=p_ids).delete()
+            PrescriptionItem.objects.filter(prescription_id__in=p_ids).delete()
+            Prescription.objects.filter(id__in=p_ids).delete()
+
+        Consultation.objects.filter(id__in=[cons1.id, cons2.id]).delete()
+        Appointment.objects.filter(id__in=[apt1.id, apt2.id]).delete()
 
 
 # =============================================================================

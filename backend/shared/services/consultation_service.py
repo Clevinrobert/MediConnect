@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.core.exceptions import PermissionDenied
 from shared.permissions.rbac import RoleEnum
 from shared.services.clinical_audit_service import ClinicalAuditService
+from shared.services.notification_service import NotificationService
 
 
 class ConsultationService:
@@ -180,6 +181,10 @@ class ConsultationService:
             apt = c.appointment
             apt.status = "COMPLETED"
             apt.save()
+
+            # Post-commit notification hook
+            cid = c.id
+            transaction.on_commit(lambda ci=cid: NotificationService.notify_consultation_completed(ci))
 
             ClinicalAuditService.log_clinical_event(
                 action="CONSULTATION_COMPLETE",

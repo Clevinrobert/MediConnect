@@ -12,7 +12,7 @@
             </p>
         </div>
         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-            <a href="/patient/history/" class="btn btn-outline" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">📋 Medical Records</a>
+            <a href="/patient/history/" class="btn btn-outline" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">Medical Records</a>
             <a href="/patient/appointments/book/" class="btn btn-primary" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">+ Book Visit</a>
             <a href="/patient/dashboard/" class="btn btn-outline" style="padding: 0.45rem 0.8rem; font-size: 0.85rem;">Portal Dashboard</a>
         </div>
@@ -20,7 +20,7 @@
 
     <!-- Pharmacy Notice Banner -->
     <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; border-radius: var(--radius-sm); padding: 1rem 1.25rem; margin-bottom: 2rem; font-size: 0.875rem;">
-        <strong style="color: #166534;">💊 Official Pharmacy Verification:</strong>
+        <strong style="color: #166534;">Official Pharmacy Verification:</strong>
         <span style="color: #15803d; margin-left: 0.35rem;">
             Present your unique <strong>Rx Number</strong> at the hospital outpatient dispensary or accredited community pharmacy for verified prescription dispensing.
         </span>
@@ -30,7 +30,7 @@
     <div style="margin-bottom: 2.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
             <h2 style="font-size: 1.2rem; color: var(--secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-                <span>✅</span>
+                
                 <span>Active Issued Prescriptions ({{ total_active }})</span>
             </h2>
             <span style="font-size: 0.85rem; color: var(--text-muted);">Available for pharmacy dispensing</span>
@@ -108,12 +108,12 @@
                         <!-- Step 4C: Download Action & Cryptographic Integrity Bar -->
                         <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
                             <div style="font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 0.4rem;">
-                                <span>🔒</span>
+                                
                                 <span>Official Tamper-Evident Medical Record &bull; SHA-256 Protected</span>
                             </div>
                             <div>
                                 <a href="/patient/prescriptions/{{ rx.id }}/download/" class="btn btn-primary" style="padding: 0.45rem 1rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem;">
-                                    <span>📥</span>
+                                    
                                     <span>Download Official PDF</span>
                                 </a>
                             </div>
@@ -124,7 +124,6 @@
         {% else %}
             <!-- Empty State for Active Prescriptions -->
             <div style="text-align: center; padding: 2.5rem 1rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
-                <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">💊</div>
                 <h4 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 0.35rem;">No Active Prescriptions</h4>
                 <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 450px; margin: 0 auto;">
                     You do not currently have any active issued prescriptions. When your physician prescribes medication during a consultation, it will appear here.
@@ -137,7 +136,7 @@
     {% if cancelled_prescriptions %}
         <div>
             <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
-                <span>🚫</span>
+                
                 <span>Cancelled / Discontinued Prescriptions ({{ total_cancelled }})</span>
             </h2>
 

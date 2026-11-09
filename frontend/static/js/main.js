@@ -1,21 +1,81 @@
 /**
  * MediConnect Healthcare Portal Scripts
- * Foundation UI interactions and accessibility utilities
+ * Meditech Visual System UI interactions, active navigation, and modal controllers
  */
 
-document.addEventListener('DOMContentLoaded', () => {
-    // 1. Mobile Navigation Toggle
-    const navToggle = document.querySelector('.nav-toggle');
-    const navLinks = document.querySelector('.nav-links');
+function openModal(id) {
+    const m = document.getElementById(id);
+    if (m) {
+        m.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+}
 
-    if (navToggle && navLinks) {
-        navToggle.addEventListener('click', () => {
-            const isExpanded = navLinks.classList.toggle('active');
-            navToggle.setAttribute('aria-expanded', isExpanded);
+function closeModal(id) {
+    const m = document.getElementById(id);
+    if (m) {
+        m.style.display = 'none';
+        document.body.style.overflow = '';
+    }
+}
+
+window.openModal = openModal;
+window.closeModal = closeModal;
+
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Sidebar Toggle (Desktop Collapse & Mobile Drawer)
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const appSidebar = document.getElementById('appSidebar');
+    const appLayout = document.querySelector('.app-layout');
+
+    if (sidebarToggle) {
+        sidebarToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (window.innerWidth > 992) {
+                // Desktop: Toggle collapsed state
+                if (appLayout) {
+                    appLayout.classList.toggle('sidebar-collapsed');
+                }
+            } else {
+                // Mobile: Toggle slide-in drawer
+                if (appSidebar) {
+                    appSidebar.classList.toggle('sidebar-open');
+                }
+            }
         });
     }
 
-    // 2. Dismissible Alerts
+    // Close mobile sidebar on click outside
+    document.addEventListener('click', (e) => {
+        if (window.innerWidth <= 992 && appSidebar && appSidebar.classList.contains('sidebar-open')) {
+            if (!appSidebar.contains(e.target) && e.target !== sidebarToggle && !sidebarToggle.contains(e.target)) {
+                appSidebar.classList.remove('sidebar-open');
+            }
+        }
+    });
+
+    // 2. User Profile Dropdown Menu
+    const userProfileBtn = document.getElementById('userProfileBtn');
+    const userProfileMenu = document.getElementById('userProfileMenu');
+
+    if (userProfileBtn && userProfileMenu) {
+        userProfileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = userProfileMenu.style.display === 'block';
+            userProfileMenu.style.display = isOpen ? 'none' : 'block';
+            userProfileBtn.setAttribute('aria-expanded', !isOpen);
+        });
+
+        // Close dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!userProfileBtn.contains(e.target) && !userProfileMenu.contains(e.target)) {
+                userProfileMenu.style.display = 'none';
+                userProfileBtn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
+    // 3. Dismissible Alerts
     const alertCloses = document.querySelectorAll('.alert-close');
     alertCloses.forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -39,12 +99,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 4. Highlight active navigation item
     const currentPath = window.location.pathname;
-    const links = document.querySelectorAll('.nav-link');
+    const links = document.querySelectorAll('.nav-item a, .nav-link');
     links.forEach(link => {
         const href = link.getAttribute('href');
-        if (href === currentPath || (href !== '/' && currentPath.startsWith(href))) {
+        if (href && (href === currentPath || (href !== '/' && currentPath.startsWith(href)))) {
             link.classList.add('active');
         }
     });
 });
-

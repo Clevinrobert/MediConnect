@@ -87,6 +87,116 @@ class AvailableSlotSchema(BaseModel):
 
 
 # -----------------------------------------------------------------------------
+# Phase 5D: Admin Schedules, Breaks, Holidays & Unavailability Schemas
+# -----------------------------------------------------------------------------
+class AdminScheduleResponseSchema(BaseModel):
+    id: int
+    doctor_id: int
+    doctor_name: Optional[str] = None
+    doctor_username: Optional[str] = None
+    doctor_license: Optional[str] = None
+    department_name: Optional[str] = None
+    weekday: int
+    weekday_name: str
+    start_time: str
+    end_time: str
+    slot_duration_minutes: int
+    effective_from: Optional[str] = None
+    effective_until: Optional[str] = None
+    is_active: bool
+
+
+class AdminScheduleCreateSchema(BaseModel):
+    doctor_id: int
+    weekday: int = Field(..., ge=0, le=6, description="0=Monday, 6=Sunday")
+    start_time: str = Field(..., description="Format HH:MM")
+    end_time: str = Field(..., description="Format HH:MM")
+    slot_duration_minutes: int = Field(30, ge=5, le=240)
+    effective_from: Optional[date] = None
+    effective_until: Optional[date] = None
+    is_active: bool = True
+
+
+class AdminScheduleUpdateSchema(BaseModel):
+    weekday: Optional[int] = Field(None, ge=0, le=6)
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
+    slot_duration_minutes: Optional[int] = Field(None, ge=5, le=240)
+    effective_from: Optional[date] = None
+    effective_until: Optional[date] = None
+    is_active: Optional[bool] = None
+
+
+class AdminBreakResponseSchema(BaseModel):
+    id: int
+    doctor_id: int
+    doctor_name: Optional[str] = None
+    doctor_username: Optional[str] = None
+    department_name: Optional[str] = None
+    weekday: Optional[int] = None
+    weekday_name: Optional[str] = "Daily"
+    start_time: str
+    end_time: str
+    description: str
+    effective_from: Optional[str] = None
+    effective_until: Optional[str] = None
+    is_active: bool
+
+
+class AdminBreakCreateSchema(BaseModel):
+    doctor_id: int
+    start_time: str = Field(..., description="Format HH:MM")
+    end_time: str = Field(..., description="Format HH:MM")
+    description: str = Field("Lunch Break", max_length=100)
+    weekday: Optional[int] = Field(None, ge=0, le=6, description="None applies to all active days")
+    effective_from: Optional[date] = None
+    effective_until: Optional[date] = None
+
+
+class AdminHolidayResponseSchema(BaseModel):
+    id: Optional[int] = None
+    doctor_id: Optional[int] = None
+    doctor_name: Optional[str] = None
+    department_name: Optional[str] = None
+    holiday_date: str
+    description: str
+    created_count: Optional[int] = None
+    hospital_wide: Optional[bool] = None
+
+
+class AdminHolidayCreateSchema(BaseModel):
+    holiday_date: date
+    description: str = Field("Hospital Closure / Public Holiday", max_length=255)
+    doctor_id: Optional[int] = Field(None, description="Optional doctor ID; if null, declares hospital-wide closure")
+
+
+class AdminUnavailablePeriodResponseSchema(BaseModel):
+    id: int
+    doctor_id: int
+    doctor_name: Optional[str] = None
+    department_name: Optional[str] = None
+    start_datetime: str
+    end_datetime: str
+    reason: str
+    created_by_name: Optional[str] = None
+
+
+class AdminUnavailablePeriodCreateSchema(BaseModel):
+    doctor_id: int
+    start_datetime: datetime
+    end_datetime: datetime
+    reason: str = Field("", max_length=255)
+
+
+class ScheduleKPISummarySchema(BaseModel):
+    total_weekly_shifts: int
+    active_breaks: int
+    upcoming_holidays: int
+    active_unavailabilities: int
+    active_doctors: int
+
+
+# -----------------------------------------------------------------------------
 # Appointment Schemas
 # -----------------------------------------------------------------------------
 class AppointmentResponseSchema(BaseModel):
