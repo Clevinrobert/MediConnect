@@ -717,3 +717,49 @@ class ClinicalAuditLog(models.Model):
 
     def __str__(self):
         return f"Audit #{self.id}: {self.actor_username} [{self.action}] on {self.resource_type}:{self.resource_id} ({self.outcome})"
+
+
+class Notification(models.Model):
+    """
+    In-app user notification for clinical, scheduling, and operational alerts.
+    """
+    id = models.BigAutoField(primary_key=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notifications"
+    )
+    title = models.CharField(max_length=255)
+    message = models.TextField()
+    event_type = models.CharField(max_length=50, db_index=True)
+    resource_type = models.CharField(max_length=50, blank=True, default="")
+    resource_id = models.CharField(max_length=50, blank=True, default="")
+    is_read = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    deduplication_key = models.CharField(
+        max_length=128,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Deterministic idempotency key. NULL for non-deduplicated system announcements."
+    )
+
+    class Meta:
+        db_table = "notifications"
+        verbose_name = "Notification"
+        verbose_name_plural = "Notifications"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "deduplication_key"],
+                name="unique_user_deduplication_key"
+            )
+        ]
+        indexes = [
+            models.Index(fields=["user", "is_read"]),
+            models.Index(fields=["user", "-created_at"]),
+        ]
+
+    def __str__(self):
+        return f"Notification #{self.id} for {self.user.username}: {self.title}"

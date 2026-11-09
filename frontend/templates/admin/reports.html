@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Operational Reports &amp; Analytics | MediConnect Admin{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <!-- Page Header & Quick Navigation -->
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 1.25rem;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                <h1 class="card-title" style="margin: 0;">Operational Reports &amp; Analytics</h1>
+            </div>
+            <p class="card-subtitle" style="margin: 0;">Comprehensive clinical performance, appointment metrics, cancellation audits, and workload distributions.</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <a href="/admin/reports/export/csv/?{{ base_query_string }}" class="btn btn-primary" style="padding: 0.45rem 1rem; font-size: 0.85rem;">Export CSV</a>
+            <a href="/admin/reports/export/pdf/?{{ base_query_string }}" class="btn btn-outline" style="padding: 0.45rem 1rem; font-size: 0.85rem;">Executive PDF</a>
+            <a href="/admin/dashboard/" class="btn btn-outline" style="padding: 0.45rem 0.8rem; font-size: 0.85rem;">&larr; Admin Hub</a>
+        </div>
+    </div>
+
+    <!-- Multi-Criteria Filter Ribbon -->
+    <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem; margin: 1.5rem 0;">
+        <form method="GET" action="/admin/reports/" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: flex-end;">
+            <div>
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Date From</label>
+                <input type="date" name="date_from" value="{{ date_from }}" class="form-control" style="width: 100%; padding: 0.45rem;">
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Date To</label>
+                <input type="date" name="date_to" value="{{ date_to }}" class="form-control" style="width: 100%; padding: 0.45rem;">
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Department</label>
+                <select name="department_id" class="form-control" style="width: 100%; padding: 0.45rem;">
+                    <option value="">All Departments</option>
+                    {% for d in departments %}
+                        <option value="{{ d.id }}" {% if selected_department_id == d.id|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem;">
+                <button type="submit" class="btn btn-primary" style="padding: 0.45rem 1rem; font-size: 0.85rem; flex: 1;">Filter Reports</button>
+                <a href="/admin/reports/" class="btn btn-outline" style="padding: 0.45rem 0.75rem; font-size: 0.85rem;">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Live Operational KPI Ribbon -->
+    <div style="margin-bottom: 2rem;">
+        <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 1rem;">Volume &amp; Clinical Operational Metrics</h2>
+        <div class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem;">
+            <div class="stat-card">
+                <div>
+                    <div class="stat-val">{{ kpis.total_appointments }}</div>
+                    <div class="stat-label">Total Volume</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div>
+                    <div class="stat-val">{{ kpis.today_appointments }}</div>
+                    <div class="stat-label">Today's Visits</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div>
+                    <div class="stat-val">{{ kpis.completed_appointments }}</div>
+                    <div class="stat-label">Completed Visits</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div>
+                    <div class="stat-val">{{ kpis.cancelled_appointments }}</div>
+                    <div class="stat-label">Cancelled ({{ kpis.cancellation_rate_percentage }}%)</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div>
+                    <div class="stat-val">{{ kpis.no_show_appointments }}</div>
+                    <div class="stat-label">No-Shows ({{ kpis.no_show_rate_percentage }}%)</div>
+                </div>
+            </div>
+
+            <div class="stat-card">
+                <div>
+                    <div class="stat-val">{{ kpis.total_patients }}</div>
+                    <div class="stat-label">Registered Patients</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 14-Day Volume Trend -->
+    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem; margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+            <h3 style="margin: 0; font-size: 1rem; color: var(--secondary); font-weight: 600;">14-Day Appointment Encounter Trend</h3>
+            <span style="font-size: 0.8rem; color: var(--text-muted);">Real-Time DB Counts</span>
+        </div>
+
+        <div style="display: flex; align-items: flex-end; gap: 0.75rem; height: 160px; padding-top: 1rem; border-bottom: 2px solid var(--border-color);">
+            {% for item in daily_trend %}
+                <div style="flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end;">
+                    <span style="font-size: 0.7rem; font-weight: 600; color: var(--secondary); margin-bottom: 0.25rem;">{{ item.count }}</span>
+                    <div style="width: 100%; max-width: 32px; background: {% if item.count > 0 %}#20B5A8{% else %}#e2e8f0{% endif %}; height: {% if item.count > 0 %}{% widthratio item.count max_trend_count 120 %}px{% else %}4px{% endif %}; border-radius: 4px 4px 0 0; min-height: 4px;"></div>
+                    <span style="font-size: 0.65rem; color: var(--text-muted); margin-top: 0.35rem; white-space: nowrap;">{{ item.label }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Department Performance & Doctor Workload Grids -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem;">
+        <!-- Department Table -->
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+            <h3 style="margin: 0 0 1rem 0; font-size: 1rem; color: var(--secondary); font-weight: 600;">Departmental Performance Ranking</h3>
+            {% if department_perf %}
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid var(--border-color); text-align: left; color: var(--text-muted);">
+                            <th style="padding: 0.5rem 0;">Department</th>
+                            <th style="padding: 0.5rem 0; text-align: center;">Total</th>
+                            <th style="padding: 0.5rem 0; text-align: center;">Completed</th>
+                            <th style="padding: 0.5rem 0; text-align: right;">Cancel %</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in department_perf %}
+                            <tr style="border-bottom: 1px solid #f1f5f9;">
+                                <td style="padding: 0.5rem 0; font-weight: 600;">{{ d.department_name }}</td>
+                                <td style="padding: 0.5rem 0; text-align: center;">{{ d.total_appointments }}</td>
+                                <td style="padding: 0.5rem 0; text-align: center; color: #059669; font-weight: 600;">{{ d.completed_appointments }}</td>
+                                <td style="padding: 0.5rem 0; text-align: right; color: {% if d.cancellation_rate > 15 %}#dc2626{% else %}var(--text-muted){% endif %};">{{ d.cancellation_rate }}%</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 1rem 0;">No department encounters recorded.</p>
+            {% endif %}
+        </div>
+
+        <!-- Doctor Workload Table -->
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+            <h3 style="margin: 0 0 1rem 0; font-size: 1rem; color: var(--secondary); font-weight: 600;">Doctor Workload Distribution</h3>
+            {% if doctor_workload %}
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid var(--border-color); text-align: left; color: var(--text-muted);">
+                            <th style="padding: 0.5rem 0;">Physician</th>
+                            <th style="padding: 0.5rem 0; text-align: center;">Total</th>
+                            <th style="padding: 0.5rem 0; text-align: center;">Completed</th>
+                            <th style="padding: 0.5rem 0; text-align: right;">Cancelled</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for doc in doctor_workload %}
+                            <tr style="border-bottom: 1px solid #f1f5f9;">
+                                <td style="padding: 0.5rem 0;">
+                                    <strong>{{ doc.doctor_name }}</strong>
+                                    <small style="display: block; color: var(--text-muted); font-size: 0.75rem;">{{ doc.department_name }}</small>
+                                </td>
+                                <td style="padding: 0.5rem 0; text-align: center; font-weight: 600;">{{ doc.total_appointments }}</td>
+                                <td style="padding: 0.5rem 0; text-align: center; color: #059669; font-weight: 600;">{{ doc.completed_appointments }}</td>
+                                <td style="padding: 0.5rem 0; text-align: right; color: #dc2626;">{{ doc.cancelled_appointments }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 1rem 0;">No doctor encounter data recorded.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

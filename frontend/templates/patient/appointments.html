@@ -38,10 +38,10 @@
 
                         <div style="background: var(--bg-body); border-radius: var(--radius-sm); padding: 0.75rem; margin: 0.75rem 0; font-size: 0.9rem;">
                             <div style="font-weight: 600; color: var(--secondary); margin-bottom: 0.25rem;">
-                                📅 {{ apt.appointment_date }} &bull; 🕒 {{ apt.start_time }} &ndash; {{ apt.end_time }}
+                                {{ apt.appointment_date }} &bull; {{ apt.start_time }} &ndash; {{ apt.end_time }}
                             </div>
                             <div style="color: var(--text-muted); font-size: 0.85rem;">
-                                Mode: <strong>{% if apt.appointment_type == "TELEHEALTH" %}📹 Telehealth Video{% else %}🏥 In-Person{% endif %}</strong>
+                                Mode: <strong>{% if apt.appointment_type == "TELEHEALTH" %}Telehealth Video{% else %}In-Person{% endif %}</strong>
                             </div>
                         </div>
 
@@ -69,7 +69,6 @@
         </div>
     {% else %}
         <div style="text-align: center; padding: 2.5rem 1rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color); margin-bottom: 2.5rem;">
-            <div style="font-size: 2rem; margin-bottom: 0.5rem;">📅</div>
             <h4 style="font-size: 1rem; color: var(--secondary); margin-bottom: 0.5rem;">No Upcoming Appointments</h4>
             <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 400px; margin: 0 auto 1.5rem auto;">
                 You do not currently have any scheduled visits. Browse our specialists to schedule your next appointment.
@@ -101,7 +100,7 @@
                             <td style="padding: 0.75rem 1rem; font-weight: 600;">{{ apt.doctor_name }}</td>
                             <td style="padding: 0.75rem 1rem;">{{ apt.department_name }}</td>
                             <td style="padding: 0.75rem 1rem;">
-                                {% if apt.appointment_type == "TELEHEALTH" %}📹 Video{% else %}🏥 In-Person{% endif %}
+                                {% if apt.appointment_type == "TELEHEALTH" %}Video{% else %}In-Person{% endif %}
                             </td>
                             <td style="padding: 0.75rem 1rem;">
                                 {% if apt.status == "COMPLETED" %}

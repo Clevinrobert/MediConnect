@@ -31,8 +31,8 @@ from shared.permissions.rbac import RoleEnum
 @pytest.fixture
 def clinical_fixture():
     """Provides seed doctor, patient, and clean test appointment for Step 3 tests."""
-    dr = DoctorProfile.objects.filter(is_active=True).first()
-    pat = PatientProfile.objects.first()
+    dr = DoctorProfile.objects.get(user__username="dr_smith")
+    pat = PatientProfile.objects.get(user__username="patient_john")
     
     # Create distinct other doctor
     u_other, _ = User.objects.get_or_create(username="other_dr_test", email="other_dr@test.org")

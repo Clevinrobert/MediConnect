@@ -1,0 +1,458 @@
+{% extends "base.html" %}
+
+{% block title %}User Account Management | MediConnect Admin{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <!-- Portal Header -->
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1.25rem;">
+        <div>
+            <h1 class="card-title" style="font-size: 1.6rem; color: var(--secondary); margin-bottom: 0.25rem;">
+                User Account Management
+            </h1>
+            <p class="card-subtitle" style="color: var(--text-muted); font-size: 0.95rem;">
+                Manage hospital user accounts, credential security, role-based access control, and account activation states.
+            </p>
+        </div>
+        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+            <a href="/admin/dashboard/" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                &larr; Admin Dashboard
+            </a>
+            <a href="/admin/doctors/" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                Doctor Accounts
+            </a>
+            <button type="button" class="btn btn-primary" onclick="openCreateUserModal()" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                + Create User Account
+            </button>
+        </div>
+    </div>
+
+    <!-- User KPI Metric Cards -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin: 1.5rem 0;">
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid var(--primary);">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Total Users</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: var(--secondary); margin-top: 0.25rem;">{{ stats.total_users }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">
+                <span style="color: #059669; font-weight: 600;">{{ stats.active_users }} active</span> &bull; 
+                <span style="color: #dc2626; font-weight: 600;">{{ stats.inactive_users }} inactive</span>
+            </div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #0284c7;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Patients</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: var(--secondary); margin-top: 0.25rem;">{{ stats.patient_count }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Registered patient accounts</div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #16a34a;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Doctors</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: var(--secondary); margin-top: 0.25rem;">{{ stats.doctor_count }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Clinical practitioners</div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #d97706;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Receptionists</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: var(--secondary); margin-top: 0.25rem;">{{ stats.receptionist_count }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Front-desk staff</div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #7e22ce;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Administrators</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: var(--secondary); margin-top: 0.25rem;">{{ stats.admin_count }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">System administrators</div>
+        </div>
+    </div>
+
+    <!-- Search & Filter Controls -->
+    <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1.5rem;">
+        <form method="GET" action="/admin/users/" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;">
+            <div style="display: flex; gap: 0.5rem; flex: 1; min-width: 260px;">
+                <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search by username, email, or phone..." style="flex: 1;">
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                <label for="role_filter_select" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500; white-space: nowrap;">Role:</label>
+                <select name="role" id="role_filter_select" class="form-control" style="width: auto; min-width: 130px;" onchange="this.form.submit()">
+                    <option value="all" {% if role_filter == 'ALL' or not role_filter %}selected{% endif %}>All Roles</option>
+                    {% for r in available_roles %}
+                        <option value="{{ r }}" {% if role_filter == r %}selected{% endif %}>{{ r }}</option>
+                    {% endfor %}
+                </select>
+
+                <label for="status_filter_select" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500; white-space: nowrap;">Status:</label>
+                <select name="status" id="status_filter_select" class="form-control" style="width: auto; min-width: 120px;" onchange="this.form.submit()">
+                    <option value="all" {% if status_filter == 'all' or not status_filter %}selected{% endif %}>All Status</option>
+                    <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+                    <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive Only</option>
+                </select>
+
+                <button type="submit" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Search</button>
+                {% if search_query or role_filter != 'ALL' or status_filter != 'all' %}
+                    <a href="/admin/users/" class="btn btn-outline" style="padding: 0.5rem 0.8rem; font-size: 0.85rem;">Clear</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Users Table -->
+    <div style="overflow-x: auto;">
+        <table class="table" style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="border-bottom: 2px solid var(--border-color); text-align: left; background: #f8fafc;">
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">USER</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">CONTACT</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">ROLES</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">STATUS</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">PROFILES</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">JOINED</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted); text-align: right;">ACTIONS</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr style="border-bottom: 1px solid var(--border-color); vertical-align: middle;">
+                    <td style="padding: 0.85rem 1rem;">
+                        <div style="font-weight: 600; color: var(--secondary);">
+                            {{ u.username }}
+                            {% if u.id == user.id %}
+                                <span style="font-size: 0.7rem; background: #e0f2fe; color: #0369a1; padding: 0.15rem 0.4rem; border-radius: 4px; margin-left: 0.35rem; font-weight: normal;">(You)</span>
+                            {% endif %}
+                        </div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted);">ID: #{{ u.id }}</div>
+                    </td>
+                    <td style="padding: 0.85rem 1rem;">
+                        <div style="font-size: 0.9rem; color: var(--text-main);">{{ u.email }}</div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted);">{{ u.phone|default:"No phone recorded" }}</div>
+                    </td>
+                    <td style="padding: 0.85rem 1rem;">
+                        <div style="display: flex; gap: 0.3rem; flex-wrap: wrap;">
+                            {% for r in u.roles %}
+                                {% if r == "ADMIN" %}
+                                    <span style="font-size: 0.75rem; background: #f3e8ff; color: #7e22ce; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;">ADMIN</span>
+                                {% elif r == "DOCTOR" %}
+                                    <span style="font-size: 0.75rem; background: #dcfce7; color: #15803d; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;">DOCTOR</span>
+                                {% elif r == "PATIENT" %}
+                                    <span style="font-size: 0.75rem; background: #e0f2fe; color: #0369a1; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;">PATIENT</span>
+                                {% elif r == "RECEPTIONIST" %}
+                                    <span style="font-size: 0.75rem; background: #fef3c7; color: #b45309; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;">RECEPTIONIST</span>
+                                {% else %}
+                                    <span style="font-size: 0.75rem; background: #f1f5f9; color: #475569; padding: 0.2rem 0.5rem; border-radius: 4px;">{{ r }}</span>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </td>
+                    <td style="padding: 0.85rem 1rem;">
+                        <div style="display: flex; flex-direction: column; gap: 0.2rem; align-items: flex-start;">
+                            {% if u.is_active %}
+                                <span style="font-size: 0.75rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600;">Active</span>
+                            {% else %}
+                                <span style="font-size: 0.75rem; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600;">Inactive</span>
+                            {% endif %}
+                            {% if u.is_verified %}
+                                <span style="font-size: 0.7rem; color: #0284c7;">Verified</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td style="padding: 0.85rem 1rem;">
+                        <div style="font-size: 0.75rem; color: var(--text-muted); display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                            {% if u.has_patient_profile %}<span title="Patient Profile Present">Patient</span>{% endif %}
+                            {% if u.has_doctor_profile %}<span title="Doctor Profile Present">Doctor</span>{% endif %}
+                            {% if u.has_receptionist_profile %}<span title="Receptionist Profile Present">Desk</span>{% endif %}
+                            {% if not u.has_patient_profile and not u.has_doctor_profile and not u.has_receptionist_profile %}
+                                <span>-</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td style="padding: 0.85rem 1rem; font-size: 0.8rem; color: var(--text-muted);">
+                        {{ u.created_at|slice:":10" }}
+                    </td>
+                    <td style="padding: 0.85rem 1rem; text-align: right;">
+                        <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center;">
+                            <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;"
+                                onclick="openEditUserModal({{ u.id }}, '{{ u.username|escapejs }}', '{{ u.email|escapejs }}', '{{ u.phone|default:''|escapejs }}', {{ u.is_active|yesno:'true,false' }}, {{ u.is_verified|yesno:'true,false' }}, {{ u.roles|safe }})">
+                                Edit
+                            </button>
+                            {% if u.id == user.id %}
+                                <button type="button" class="btn btn-outline" disabled title="Administrators cannot deactivate their own account" style="padding: 0.35rem 0.7rem; font-size: 0.8rem; opacity: 0.5; cursor: not-allowed;">
+                                    Self Guard
+                                </button>
+                            {% elif u.is_active %}
+                                <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem; color: #dc2626; border-color: #fca5a5;"
+                                    onclick="openToggleStatusModal({{ u.id }}, '{{ u.username|escapejs }}', false)">
+                                    Deactivate
+                                </button>
+                            {% else %}
+                                <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem; color: #16a34a; border-color: #86efac;"
+                                    onclick="openToggleStatusModal({{ u.id }}, '{{ u.username|escapejs }}', true)">
+                                    Activate
+                                </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" style="padding: 2.5rem; text-align: center; color: var(--text-muted);">
+                        <div style="font-size: 1.2rem; margin-bottom: 0.5rem;">No user accounts found</div>
+                        <div style="font-size: 0.85rem;">Try adjusting your search criteria or create a new user account.</div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: CREATE USER                                                        -->
+<!-- ========================================================================= -->
+<div id="createUserModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 540px; width: 90%; max-height: 90vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.15);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <h3 style="font-size: 1.2rem; color: var(--secondary); margin: 0;">Create New User Account</h3>
+            <button type="button" onclick="closeCreateUserModal()" style="background: none; border: none; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/users/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_user">
+            <input type="hidden" name="current_q" value="{{ search_query }}">
+            <input type="hidden" name="current_role" value="{{ role_filter }}">
+            <input type="hidden" name="current_status" value="{{ status_filter }}">
+
+            <div style="margin-bottom: 1rem;">
+                <label for="create_username" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Username *</label>
+                <input type="text" id="create_username" name="username" class="form-control" required placeholder="e.g. j_doe">
+                <small style="color: var(--text-muted); font-size: 0.75rem;">3-150 alphanumeric characters or underscores.</small>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="create_email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Email Address *</label>
+                <input type="email" id="create_email" name="email" class="form-control" required placeholder="user@mediconnect.org">
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="create_password" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Temporary Password *</label>
+                <input type="password" id="create_password" name="password" class="form-control" required placeholder="Min. 8 characters" minlength="8">
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="create_phone" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Phone Number</label>
+                <input type="text" id="create_phone" name="phone" class="form-control" placeholder="+1-555-0199">
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Assigned Roles *</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; background: #f8fafc; padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                        <input type="checkbox" name="roles" value="PATIENT" checked class="form-check-input">
+                        <span>Patient</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                        <input type="checkbox" name="roles" value="DOCTOR" class="form-check-input">
+                        <span>Doctor</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                        <input type="checkbox" name="roles" value="RECEPTIONIST" class="form-check-input">
+                        <span>Receptionist</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                        <input type="checkbox" name="roles" value="ADMIN" class="form-check-input">
+                        <span>Hospital Administrator</span>
+                    </label>
+                </div>
+                <small style="color: var(--text-muted); font-size: 0.75rem;">Appropriate profile containers will be automatically provisioned.</small>
+            </div>
+
+            <div style="display: flex; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                    <input type="checkbox" name="is_active" value="true" checked class="form-check-input">
+                    <span>Active Account</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                    <input type="checkbox" name="is_verified" value="true" checked class="form-check-input">
+                    <span>Identity Verified</span>
+                </label>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                <button type="button" class="btn btn-outline" onclick="closeCreateUserModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create User</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: EDIT USER                                                          -->
+<!-- ========================================================================= -->
+<div id="editUserModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 540px; width: 90%; max-height: 90vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.15);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <h3 style="font-size: 1.2rem; color: var(--secondary); margin: 0;">Edit User Account: <span id="edit_display_username"></span></h3>
+            <button type="button" onclick="closeEditUserModal()" style="background: none; border: none; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/users/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="edit_user">
+            <input type="hidden" id="edit_user_id" name="user_id" value="">
+            <input type="hidden" name="current_q" value="{{ search_query }}">
+            <input type="hidden" name="current_role" value="{{ role_filter }}">
+            <input type="hidden" name="current_status" value="{{ status_filter }}">
+
+            <div style="margin-bottom: 1rem;">
+                <label for="edit_email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Email Address *</label>
+                <input type="email" id="edit_email" name="email" class="form-control" required>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="edit_phone" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Phone Number</label>
+                <input type="text" id="edit_phone" name="phone" class="form-control">
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Assigned Roles *</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; background: #f8fafc; padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                        <input type="checkbox" id="edit_role_patient" name="roles" value="PATIENT" class="form-check-input">
+                        <span>Patient</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                        <input type="checkbox" id="edit_role_doctor" name="roles" value="DOCTOR" class="form-check-input">
+                        <span>Doctor</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                        <input type="checkbox" id="edit_role_receptionist" name="roles" value="RECEPTIONIST" class="form-check-input">
+                        <span>Receptionist</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                        <input type="checkbox" id="edit_role_admin" name="roles" value="ADMIN" class="form-check-input">
+                        <span>Hospital Administrator</span>
+                    </label>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                    <input type="checkbox" id="edit_is_active" name="is_active" value="true" class="form-check-input">
+                    <span>Active Account</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                    <input type="checkbox" id="edit_is_verified" name="is_verified" value="true" class="form-check-input">
+                    <span>Identity Verified</span>
+                </label>
+            </div>
+
+            <div style="background: #f1f5f9; padding: 0.75rem; border-radius: var(--radius-sm); font-size: 0.75rem; color: var(--text-muted); margin-bottom: 1rem;">
+                ℹ️ <strong>Data Integrity Notice:</strong> Updating roles or deactivating accounts never deletes historical clinical data (consultations, prescriptions, appointments, audit logs).
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                <button type="button" class="btn btn-outline" onclick="closeEditUserModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: TOGGLE USER STATUS (DEACTIVATE / ACTIVATE)                         -->
+<!-- ========================================================================= -->
+<div id="toggleStatusModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 480px; width: 90%; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.15);">
+        <h3 id="toggle_modal_title" style="font-size: 1.2rem; color: var(--secondary); margin-top: 0; margin-bottom: 0.75rem;">Confirm Status Change</h3>
+        <p id="toggle_modal_body" style="font-size: 0.9rem; color: var(--text-main); margin-bottom: 1rem;">
+            Are you sure you want to change the status of this account?
+        </p>
+
+        <div id="toggle_modal_warning" style="background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 0.75rem; border-radius: var(--radius-sm); font-size: 0.8rem; margin-bottom: 1.25rem;">
+            <strong>Clinical Data Safety:</strong> Deactivating an account revokes authentication immediately. All medical records, past consultations, prescriptions, and audit logs remain permanently preserved in compliance with healthcare data retention requirements.
+        </div>
+
+        <form method="POST" action="/admin/users/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="toggle_user_status">
+            <input type="hidden" id="toggle_user_id" name="user_id" value="">
+            <input type="hidden" id="toggle_target_status" name="target_status" value="">
+            <input type="hidden" name="current_q" value="{{ search_query }}">
+            <input type="hidden" name="current_role" value="{{ role_filter }}">
+            <input type="hidden" name="current_status" value="{{ status_filter }}">
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-outline" onclick="closeToggleStatusModal()">Cancel</button>
+                <button type="submit" id="toggle_submit_btn" class="btn btn-primary">Confirm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openCreateUserModal() {
+    document.getElementById('createUserModal').style.display = 'flex';
+}
+function closeCreateUserModal() {
+    document.getElementById('createUserModal').style.display = 'none';
+}
+
+function openEditUserModal(userId, username, email, phone, isActive, isVerified, roles) {
+    document.getElementById('edit_user_id').value = userId;
+    document.getElementById('edit_display_username').innerText = username;
+    document.getElementById('edit_email').value = email;
+    document.getElementById('edit_phone').value = phone;
+    document.getElementById('edit_is_active').checked = isActive;
+    document.getElementById('edit_is_verified').checked = isVerified;
+
+    document.getElementById('edit_role_patient').checked = roles.includes('PATIENT');
+    document.getElementById('edit_role_doctor').checked = roles.includes('DOCTOR');
+    document.getElementById('edit_role_receptionist').checked = roles.includes('RECEPTIONIST');
+    document.getElementById('edit_role_admin').checked = roles.includes('ADMIN');
+
+    document.getElementById('editUserModal').style.display = 'flex';
+}
+function closeEditUserModal() {
+    document.getElementById('editUserModal').style.display = 'none';
+}
+
+function openToggleStatusModal(userId, username, targetStatus) {
+    document.getElementById('toggle_user_id').value = userId;
+    document.getElementById('toggle_target_status').value = targetStatus;
+    var title = targetStatus ? 'Activate User Account' : 'Deactivate User Account';
+    var body = targetStatus ? 
+        'Are you sure you want to activate user <strong>' + username + '</strong>? The user will regain access to their assigned portals.' :
+        'Are you sure you want to deactivate user <strong>' + username + '</strong>? The user will be blocked from logging into MediConnect.';
+    
+    document.getElementById('toggle_modal_title').innerText = title;
+    document.getElementById('toggle_modal_body').innerHTML = body;
+    
+    var btn = document.getElementById('toggle_submit_btn');
+    if (targetStatus) {
+        btn.innerText = 'Activate Account';
+        btn.style.background = '#16a34a';
+        btn.style.borderColor = '#16a34a';
+        document.getElementById('toggle_modal_warning').style.display = 'none';
+    } else {
+        btn.innerText = 'Deactivate Account';
+        btn.style.background = '#dc2626';
+        btn.style.borderColor = '#dc2626';
+        document.getElementById('toggle_modal_warning').style.display = 'block';
+    }
+
+    document.getElementById('toggleStatusModal').style.display = 'flex';
+}
+function closeToggleStatusModal() {
+    document.getElementById('toggleStatusModal').style.display = 'none';
+}
+
+// Close modals when clicking outside content
+window.onclick = function(event) {
+    var cModal = document.getElementById('createUserModal');
+    var eModal = document.getElementById('editUserModal');
+    var tModal = document.getElementById('toggleStatusModal');
+    if (event.target == cModal) cModal.style.display = 'none';
+    if (event.target == eModal) eModal.style.display = 'none';
+    if (event.target == tModal) tModal.style.display = 'none';
+};
+</script>
+{% endblock %}
+

@@ -23,7 +23,6 @@
     <!-- Operations Metrics -->
     <div class="dashboard-grid">
         <div class="stat-card">
-            <div class="stat-icon">🕒</div>
             <div>
                 <div class="stat-val">0</div>
                 <div class="stat-label">Today's Check-ins</div>
@@ -31,7 +30,6 @@
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon">🚶</div>
             <div>
                 <div class="stat-val">0</div>
                 <div class="stat-label">Pending Walk-ins</div>
@@ -39,7 +37,6 @@
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon">🏢</div>
             <div>
                 <div class="stat-val">{{ profile.desk_location|default:"Main Desk" }}</div>
                 <div class="stat-label">Station Location</div>
@@ -56,7 +53,6 @@
         <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
             <a href="/doctors/" class="btn btn-primary">Lookup Doctors & On-Duty Staff</a>
             <a href="/receptionist/profile/" class="btn btn-outline">Update Station & Shift Details</a>
-            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">FastAPI REST Docs</a>
         </div>
     </div>
 </div>

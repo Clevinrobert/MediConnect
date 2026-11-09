@@ -75,7 +75,6 @@
                     </div>
                 {% else %}
                     <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-sm); padding: 1.5rem; text-align: center; margin-bottom: 1.5rem;">
-                        <span style="font-size: 1.5rem;">📅</span>
                         <h4 style="font-size: 1rem; color: #92400e; margin: 0.5rem 0;">No Available Slots on This Date</h4>
                         <p style="font-size: 0.85rem; color: #b45309; margin: 0;">
                             Dr. {{ selected_doctor.username }} has no open slots on {{ selected_date }}. Please select a different date or choose another doctor.
@@ -92,7 +91,7 @@
                         <select id="apt_type" name="appointment_type" class="form-control" required>
                             <option value="IN_PERSON">In-Person Hospital Visit</option>
                             {% if selected_doctor.is_available_for_telehealth %}
-                                <option value="TELEHEALTH">📹 Telehealth Video Consultation</option>
+                                <option value="TELEHEALTH">Telehealth Video Consultation</option>
                             {% endif %}
                         </select>
                     </div>

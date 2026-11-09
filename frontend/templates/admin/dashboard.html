@@ -10,8 +10,13 @@
             <p class="card-subtitle">Administrator: <strong>{{ user.username }}</strong> &bull; MediConnect Central Operations Hub</p>
         </div>
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <a href="/admin/appointments/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">All Appointments</a>
-            <a href="/admin/departments/" class="btn btn-primary" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Departments &amp; Specialities</a>
+            <a href="/admin/patients/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Patients</a>
+            <a href="/admin/reports/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Reports</a>
+            <a href="/admin/appointments/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Appointments</a>
+            <a href="/admin/doctors/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Doctors</a>
+            <a href="/admin/schedules/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Schedules</a>
+            <a href="/admin/departments/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Departments</a>
+            <a href="/admin/users/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Users</a>
             <span class="role-badge badge-admin">System Administrator</span>
         </div>
     </div>
@@ -19,97 +24,236 @@
     <!-- Section 1: Facility Infrastructure & Accounts Metrics -->
     <div style="margin-bottom: 2rem;">
         <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
-            <span>🏥</span>
+            
             <span>Hospital Infrastructure &amp; User Accounts</span>
         </h2>
         <div class="dashboard-grid">
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">👥</div>
-                <div>
-                    <div class="stat-val">{{ total_patients }}</div>
-                    <div class="stat-label">Registered Patients</div>
+            <a href="/admin/users/?role=PATIENT" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ total_patients }}</div>
+                        <div class="stat-label">Registered Patients &rarr;</div>
+                    </div>
                 </div>
-            </div>
+            </a>
 
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">🩺</div>
-                <div>
-                    <div class="stat-val">{{ active_doctors }}</div>
-                    <div class="stat-label">Active Verified Doctors</div>
+            <a href="/admin/doctors/" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ active_doctors }}</div>
+                        <div class="stat-label">Active Verified Doctors &rarr;</div>
+                    </div>
                 </div>
-            </div>
+            </a>
 
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #fef3c7; color: #d97706;">🏢</div>
-                <div>
-                    <div class="stat-val">{{ departments_count }}</div>
-                    <div class="stat-label">Clinical Departments</div>
+            <a href="/admin/departments/?tab=departments" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ departments_count }}</div>
+                        <div class="stat-label">Clinical Departments &rarr;</div>
+                    </div>
                 </div>
-            </div>
+            </a>
 
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #f3e8ff; color: #7e22ce;">🔬</div>
-                <div>
-                    <div class="stat-val">{{ specialities_count }}</div>
-                    <div class="stat-label">Medical Specialities</div>
+            <a href="/admin/departments/?tab=specialities" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ specialities_count }}</div>
+                        <div class="stat-label">Medical Specialities &rarr;</div>
+                    </div>
                 </div>
-            </div>
+            </a>
 
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #f1f5f9; color: #475569;">🔑</div>
-                <div>
-                    <div class="stat-val">{{ total_users }}</div>
-                    <div class="stat-label">Total System Users</div>
+            <a href="/admin/users/" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ total_users }}</div>
+                        <div class="stat-label">Total System Users &rarr;</div>
+                    </div>
                 </div>
-            </div>
+            </a>
         </div>
     </div>
 
-    <!-- Section 2: Hospital-Wide Appointment Operations Breakdown -->
+    <!-- Section 2: Doctor Availability & Schedule Management -->
     <div style="margin-bottom: 2rem;">
-        <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem;">
-            <span>📅</span>
-            <span>Appointment Operations &amp; Capacity</span>
+        <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                
+                <span>Doctor Availability &amp; Capacity Administration</span>
+            </div>
+            <a href="/admin/schedules/" class="btn btn-outline" style="padding: 0.3rem 0.7rem; font-size: 0.8rem;">Manage Schedules &rarr;</a>
         </h2>
         <div class="dashboard-grid">
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">⚡</div>
-                <div>
-                    <div class="stat-val">{{ todays_appointments }}</div>
-                    <div class="stat-label">Today's Appointments</div>
+            <a href="/admin/schedules/?tab=schedules" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ schedule_kpis.total_weekly_shifts|default:"0" }}</div>
+                        <div class="stat-label">Weekly Working Shifts &rarr;</div>
+                    </div>
                 </div>
+            </a>
+
+            <a href="/admin/schedules/?tab=breaks" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ schedule_kpis.active_breaks|default:"0" }}</div>
+                        <div class="stat-label">Scheduled Breaks &rarr;</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/admin/schedules/?tab=holidays" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ schedule_kpis.upcoming_holidays|default:"0" }}</div>
+                        <div class="stat-label">Upcoming Holidays &rarr;</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/admin/schedules/?tab=unavailability" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ schedule_kpis.active_unavailabilities|default:"0" }}</div>
+                        <div class="stat-label">Active Unavailabilities &rarr;</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/admin/doctors/" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease, box-shadow 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ schedule_kpis.active_doctors|default:"0" }}</div>
+                        <div class="stat-label">Active Scheduled Doctors &rarr;</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Section 3: Hospital-Wide Appointment Operations Breakdown -->
+    <div style="margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+            <h2 style="font-size: 1.15rem; color: var(--secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                
+                <span>Hospital Appointment Operations &amp; Capacity</span>
+            </h2>
+            <a href="/admin/appointments/" class="btn btn-outline" style="padding: 0.3rem 0.75rem; font-size: 0.8rem;">Master Oversight &rarr;</a>
+        </div>
+
+        <div class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+            <a href="/admin/appointments/" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ total_appointments }}</div>
+                        <div class="stat-label">Total Volume &rarr;</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/admin/appointments/?preset=today" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ todays_appointments }}</div>
+                        <div class="stat-label">Today's Visits &rarr;</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/admin/appointments/?preset=upcoming" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ upcoming_appointments }}</div>
+                        <div class="stat-label">Upcoming &rarr;</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/admin/appointments/?status=PENDING" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ pending_appointments }}</div>
+                        <div class="stat-label">Pending Triage &rarr;</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/admin/appointments/?status=COMPLETED" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ completed_appointments }}</div>
+                        <div class="stat-label">Completed &rarr;</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/admin/appointments/?status=CANCELLED" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ cancelled_appointments }}</div>
+                        <div class="stat-label">Cancelled ({{ appointment_kpis.cancellation_rate_percentage }}%) &rarr;</div>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/admin/appointments/?status=NO_SHOW" style="text-decoration: none; color: inherit;">
+                <div class="stat-card" style="transition: transform 0.15s ease; cursor: pointer;">
+                    <div>
+                        <div class="stat-val">{{ no_show_appointments }}</div>
+                        <div class="stat-label">No-Shows &rarr;</div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <!-- Departmental & Doctor Distribution Analytics Grid -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+            <!-- Department Breakdown Card -->
+            <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
+                    <h3 style="margin: 0; font-size: 0.95rem; color: var(--secondary); font-weight: 600;">Departmental Volume Breakdown</h3>
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">Real DB Aggregation</span>
+                </div>
+                {% if department_breakdown %}
+                    <ul style="list-style: none; margin: 0; padding: 0;">
+                        {% for dept in department_breakdown %}
+                            <li style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem;">
+                                <span><strong>{{ dept.department_name }}</strong></span>
+                                <span style="background: #e0f2fe; color: #0369a1; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600; font-size: 0.75rem;">
+                                    {{ dept.count }} bookings
+                                </span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 1rem;">No department appointment data recorded.</div>
+                {% endif %}
             </div>
 
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #eff6ff; color: #2563eb;">📆</div>
-                <div>
-                    <div class="stat-val">{{ upcoming_appointments }}</div>
-                    <div class="stat-label">Upcoming Scheduled</div>
+            <!-- Doctor Volume Ranking Card -->
+            <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
+                    <h3 style="margin: 0; font-size: 0.95rem; color: var(--secondary); font-weight: 600;">Doctor Appointment Distribution (Top Volume)</h3>
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">Top Providers</span>
                 </div>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✅</div>
-                <div>
-                    <div class="stat-val">{{ completed_appointments }}</div>
-                    <div class="stat-label">Completed Consultations</div>
-                </div>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #fee2e2; color: #dc2626;">❌</div>
-                <div>
-                    <div class="stat-val">{{ cancelled_appointments }}</div>
-                    <div class="stat-label">Cancelled / Missed</div>
-                </div>
-            </div>
-
-            <div class="stat-card">
-                <div class="stat-icon" style="background: #fef3c7; color: #b45309;">⏳</div>
-                <div>
-                    <div class="stat-val">{{ pending_appointments }}</div>
-                    <div class="stat-label">Pending Triage</div>
-                </div>
+                {% if doctor_distribution %}
+                    <ul style="list-style: none; margin: 0; padding: 0;">
+                        {% for doc in doctor_distribution %}
+                            <li style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid #f1f5f9; font-size: 0.85rem;">
+                                <div>
+                                    <strong>{{ doc.doctor_name }}</strong>
+                                    <small style="color: var(--text-muted); display: block; font-size: 0.75rem;">{{ doc.department_name }}</small>
+                                </div>
+                                <span style="background: #dcfce7; color: #15803d; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600; font-size: 0.75rem;">
+                                    {{ doc.count }} appointments
+                                </span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 1rem;">No doctor appointment data recorded.</div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -118,7 +262,7 @@
     <div style="margin-bottom: 2.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
             <h2 style="font-size: 1.15rem; color: var(--secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-                <span>📋</span>
+                
                 <span>Recent Operational Appointments</span>
             </h2>
             <a href="/admin/appointments/" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.825rem;">View All Master Appointments &rarr;</a>
@@ -150,7 +294,7 @@
                                 <td style="padding: 0.75rem 1rem;">{{ apt.doctor_name }}</td>
                                 <td style="padding: 0.75rem 1rem;">{{ apt.department_name }}</td>
                                 <td style="padding: 0.75rem 1rem;">
-                                    {% if apt.appointment_type == "TELEHEALTH" %}📹 Telehealth{% else %}🏥 In-Person{% endif %}
+                                    {% if apt.appointment_type == "TELEHEALTH" %}Telehealth{% else %}In-Person{% endif %}
                                 </td>
                                 <td style="padding: 0.75rem 1rem;">
                                     {% if apt.status == "CONFIRMED" %}
@@ -172,7 +316,7 @@
             </div>
         {% else %}
             <div class="empty-state">
-                <div class="empty-state-icon">📋</div>
+                
                 <div class="empty-state-title">No Hospital Appointments Recorded</div>
                 <div class="empty-state-desc">Appointments booked across departments will be monitored here.</div>
             </div>
@@ -189,8 +333,6 @@
             <a href="/admin/departments/" class="btn btn-primary">Manage Departments &amp; Specialities</a>
             <a href="/admin/appointments/" class="btn btn-outline">Master Appointment Oversight</a>
             <a href="/doctors/" class="btn btn-outline">Doctor Directory</a>
-            <a href="/django-admin/" class="btn btn-outline" target="_blank">Django Backoffice</a>
-            <a href="http://127.0.0.1:8000/docs" target="_blank" class="btn btn-outline">FastAPI Swagger UI</a>
         </div>
     </div>
 

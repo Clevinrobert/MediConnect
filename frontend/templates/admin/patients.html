@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Management &amp; Demographics | MediConnect Admin{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <!-- Page Header & Quick Navigation -->
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 1.25rem;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                <h1 class="card-title" style="margin: 0;">Patient Records &amp; Demographic Oversight</h1>
+            </div>
+            <p class="card-subtitle" style="margin: 0;">Hospital-wide patient registration, contact directory, demographic records, and appointment history.</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <button type="button" onclick="openModal('modalRegisterPatient')" class="btn btn-primary" style="padding: 0.45rem 1rem; font-size: 0.85rem;">+ Register New Patient</button>
+            <a href="/admin/dashboard/" class="btn btn-outline" style="padding: 0.45rem 0.8rem; font-size: 0.85rem;">&larr; Admin Hub</a>
+            <a href="/admin/appointments/" class="btn btn-outline" style="padding: 0.45rem 0.8rem; font-size: 0.85rem;">Appointments</a>
+        </div>
+    </div>
+
+    <!-- Search & Filter Form -->
+    <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem; margin: 1.5rem 0;">
+        <form method="GET" action="/admin/patients/" style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end;">
+            <div style="flex: 2; min-width: 250px;">
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Search Patient</label>
+                <input type="text" name="q" value="{{ q }}" placeholder="Search by name, email, phone, or ID..." class="form-control" style="width: 100%; padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+            </div>
+
+            <div style="flex: 1; min-width: 150px;">
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Status</label>
+                <select name="status" class="form-control" style="width: 100%; padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+                    <option value="">All Accounts</option>
+                    <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+                    <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive Only</option>
+                </select>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem;">
+                <button type="submit" class="btn btn-primary" style="padding: 0.45rem 1rem; font-size: 0.85rem;">Search</button>
+                <a href="/admin/patients/" class="btn btn-outline" style="padding: 0.45rem 0.75rem; font-size: 0.85rem;">Reset</a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Patients List Table -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2 style="font-size: 1.15rem; color: var(--secondary); margin: 0;">Registered Patients ({{ total }})</h2>
+        <span style="font-size: 0.8rem; color: var(--text-muted);">Page {{ page }} of {{ total_pages }}</span>
+    </div>
+
+    {% if patients %}
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                <thead>
+                    <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                        <th style="padding: 0.75rem 1rem;">ID</th>
+                        <th style="padding: 0.75rem 1rem;">Patient</th>
+                        <th style="padding: 0.75rem 1rem;">Contact Info</th>
+                        <th style="padding: 0.75rem 1rem;">Demographics</th>
+                        <th style="padding: 0.75rem 1rem;">Emergency Contact</th>
+                        <th style="padding: 0.75rem 1rem; text-align: center;">Visits</th>
+                        <th style="padding: 0.75rem 1rem; text-align: center;">Status</th>
+                        <th style="padding: 0.75rem 1rem; text-align: right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in patients %}
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600; font-family: monospace;">#{{ p.id }}</td>
+                            <td style="padding: 0.75rem 1rem;">
+                                <strong>{{ p.username }}</strong>
+                                <small style="display: block; color: var(--text-muted); font-size: 0.75rem;">User ID: #{{ p.user_id }}</small>
+                            </td>
+                            <td style="padding: 0.75rem 1rem;">
+                                <div>{{ p.email }}</div>
+                                <small style="color: var(--text-muted);">{{ p.phone|default:"No phone registered" }}</small>
+                            </td>
+                            <td style="padding: 0.75rem 1rem;">
+                                <div>{{ p.gender|default:"Unspecified" }} &bull; <strong style="color: var(--primary);">{{ p.blood_group }}</strong></div>
+                                {% if p.date_of_birth %}
+                                    <small style="color: var(--text-muted);">DOB: {{ p.date_of_birth }}</small>
+                                {% endif %}
+                            </td>
+                            <td style="padding: 0.75rem 1rem;">
+                                {% if p.emergency_contact_name %}
+                                    <strong>{{ p.emergency_contact_name }}</strong>
+                                    <small style="display: block; color: var(--text-muted);">{{ p.emergency_contact_phone }}</small>
+                                {% else %}
+                                    <span style="color: var(--text-muted);">&mdash;</span>
+                                {% endif %}
+                            </td>
+                            <td style="padding: 0.75rem 1rem; text-align: center;">
+                                <span style="background: #e0f2fe; color: #0284c7; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600; font-size: 0.8rem;">
+                                    {{ p.appointment_count }}
+                                </span>
+                            </td>
+                            <td style="padding: 0.75rem 1rem; text-align: center;">
+                                {% if p.is_active %}
+                                    <span style="background: #dcfce7; color: #16a34a; padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Active</span>
+                                {% else %}
+                                    <span style="background: #fee2e2; color: #dc2626; padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td style="padding: 0.75rem 1rem; text-align: right;">
+                                <a href="/admin/patients/{{ p.id }}/" class="btn btn-outline" style="padding: 0.25rem 0.65rem; font-size: 0.8rem;">View &amp; Edit</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if total_pages > 1 %}
+            <div style="display: flex; justify-content: center; gap: 0.5rem; margin-top: 1.5rem;">
+                {% if page > 1 %}
+                    <a href="?q={{ q }}&status={{ status_filter }}&page={{ page|add:'-1' }}" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.85rem;">&laquo; Previous</a>
+                {% endif %}
+                <span style="align-self: center; font-size: 0.85rem; color: var(--text-muted);">Page {{ page }} of {{ total_pages }}</span>
+                {% if page < total_pages %}
+                    <a href="?q={{ q }}&status={{ status_filter }}&page={{ page|add:'1' }}" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.85rem;">Next &raquo;</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    {% else %}
+        <div class="empty-state">
+            
+            <div class="empty-state-title">No Patients Found</div>
+            <div class="empty-state-desc">No patient records matched your search query or filters.</div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Modal: Register New Patient -->
+<div id="modalRegisterPatient" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 550px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 1.75rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
+            <h3 style="margin: 0; font-size: 1.15rem; color: var(--secondary);">Register New Patient</h3>
+            <button type="button" onclick="closeModal('modalRegisterPatient')" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/patients/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="register">
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Username *</label>
+                    <input type="text" name="username" required placeholder="e.g. john_doe" class="form-control" style="width: 100%; padding: 0.45rem;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Email Address *</label>
+                    <input type="email" name="email" required placeholder="patient@example.com" class="form-control" style="width: 100%; padding: 0.45rem;">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Phone Number</label>
+                    <input type="text" name="phone" placeholder="+1-555-0199" class="form-control" style="width: 100%; padding: 0.45rem;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Date of Birth</label>
+                    <input type="date" name="date_of_birth" class="form-control" style="width: 100%; padding: 0.45rem;">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Gender</label>
+                    <select name="gender" class="form-control" style="width: 100%; padding: 0.45rem;">
+                        <option value="">Unspecified</option>
+                        <option value="MALE">Male</option>
+                        <option value="FEMALE">Female</option>
+                        <option value="OTHER">Other</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Blood Group</label>
+                    <select name="blood_group" class="form-control" style="width: 100%; padding: 0.45rem;">
+                        <option value="UNKNOWN">Unknown</option>
+                        <option value="A+">A+</option>
+                        <option value="A-">A-</option>
+                        <option value="B+">B+</option>
+                        <option value="B-">B-</option>
+                        <option value="AB+">AB+</option>
+                        <option value="AB-">AB-</option>
+                        <option value="O+">O+</option>
+                        <option value="O-">O-</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Emergency Contact Name</label>
+                    <input type="text" name="emergency_contact_name" placeholder="Contact person" class="form-control" style="width: 100%; padding: 0.45rem;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Emergency Phone</label>
+                    <input type="text" name="emergency_contact_phone" placeholder="Emergency phone" class="form-control" style="width: 100%; padding: 0.45rem;">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 0.75rem;">
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Residential Address</label>
+                <textarea name="address" rows="2" placeholder="Street, City, Postal Code" class="form-control" style="width: 100%; padding: 0.45rem; font-size: 0.85rem;"></textarea>
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Baseline Health Summary (Confidential)</label>
+                <textarea name="medical_history_summary" rows="2" placeholder="Known allergies, chronic conditions, baseline notes..." class="form-control" style="width: 100%; padding: 0.45rem; font-size: 0.85rem;"></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+                <button type="button" onclick="closeModal('modalRegisterPatient')" class="btn btn-outline" style="padding: 0.45rem 1rem;">Cancel</button>
+                <button type="submit" class="btn btn-primary" style="padding: 0.45rem 1.25rem;">Register Patient</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openModal(id) {
+    var m = document.getElementById(id);
+    if (m) m.style.display = 'flex';
+}
+function closeModal(id) {
+    var m = document.getElementById(id);
+    if (m) m.style.display = 'none';
+}
+</script>
+{% endblock %}
+

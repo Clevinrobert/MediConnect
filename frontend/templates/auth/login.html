@@ -1,56 +1,337 @@
-{% extends "base.html" %}
+{% extends "auth/base_auth.html" %}
+{% load static %}
 
-{% block title %}Login | MediConnect Hospital System{% endblock %}
+{% block title %}Sign In to MediConnect | Hospital Information System{% endblock %}
 
 {% block content %}
-<div class="auth-wrapper">
-    <div class="card auth-card">
-        <div class="card-header" style="text-align: center; border-bottom: none; padding-bottom: 0;">
-            <div style="font-size: 2.25rem; color: var(--primary); margin-bottom: 0.5rem;">+</div>
-            <h1 class="card-title">Sign In to MediConnect</h1>
-            <p class="card-subtitle">Access your appointments, consultations, and medical records</p>
-        </div>
+<div class="auth-split-wrapper">
+    <!-- Left Hero & Branding Section (Minimal & Clean) -->
+    <div class="auth-brand-pane">
+        <div class="auth-brand-content">
+            <!-- Brand Logo -->
+            <a href="/" class="auth-brand-logo" title="Back to MediConnect">
+                <span class="auth-brand-icon">+</span>
+                <span class="auth-brand-name">Medi<span class="auth-brand-highlight">Connect</span></span>
+            </a>
 
-        <form method="POST" action="/login/" style="margin-top: 1.5rem;">
-            {% csrf_token %}
-            
-            <div class="form-group">
-                <label for="username" class="form-label">Username or Email</label>
-                <input 
-                    type="text" 
-                    id="username" 
-                    name="username" 
-                    class="form-control" 
-                    placeholder="Enter username or email address" 
-                    value="{{ username|default:'' }}"
-                    required 
-                    autofocus
-                >
+            <!-- Tagline Badge -->
+            <div class="auth-tagline-badge">
+                <span class="pulse-dot"></span>
+                <span>Enterprise Healthcare Information System</span>
             </div>
 
-            <div class="form-group">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <label for="password" class="form-label">Password</label>
+            <!-- Hero Headline & Description -->
+            <div>
+                <h1 class="auth-hero-heading">
+                    Clinical Care &amp; Hospital Operations.
+                </h1>
+                <p class="auth-hero-lead">
+                    A unified hospital information platform connecting patients, physicians, and administrative staff through secure medical records and clinical workflows.
+                </p>
+            </div>
+
+            <!-- Minimal Feature Overview -->
+            <div class="auth-feature-list">
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Patient Care &amp; Consultations</h4>
+                        <p>Specialist bookings, electronic prescriptions, and telehealth consultations.</p>
+                    </div>
                 </div>
-                <input 
-                    type="password" 
-                    id="password" 
-                    name="password" 
-                    class="form-control" 
-                    placeholder="Enter your password" 
-                    required
-                >
+
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Physician Clinical Workstation</h4>
+                        <p>Patient electronic health records, daily rosters, and diagnostic documentation.</p>
+                    </div>
+                </div>
+
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Hospital Governance &amp; Security</h4>
+                        <p>Role-based access control, clinical audit logs, and schedule management.</p>
+                    </div>
+                </div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block" style="margin-top: 1.5rem;">
-                Sign In
-            </button>
-        </form>
+            <!-- Brand Footer with Trust Badges -->
+            <div class="auth-brand-footer">
+                <div class="auth-uptime-indicator">
+                    <span class="uptime-dot"></span>
+                    <span>Clinical Systems Online &bull; 99.99% Availability</span>
+                </div>
+                <div class="auth-security-badges">
+                    <span class="badge-pill">HIPAA &amp; GDPR Compliant</span>
+                    <span class="badge-pill">MySQL 8.4 Enterprise</span>
+                </div>
+            </div>
+        </div>
+    </div>
 
-        <div class="auth-footer">
-            Don't have an account yet? <a href="/register/">Register as a Patient</a>
+    <!-- Right Authentication Form Pane (Minimal & Clean) -->
+    <div class="auth-form-pane">
+        <div class="auth-form-card">
+            <!-- Mobile Brand Header -->
+            <div class="auth-mobile-header">
+                <a href="/" class="auth-brand-logo">
+                    <span class="auth-brand-icon">+</span>
+                    <span class="auth-brand-name">Medi<span class="auth-brand-highlight">Connect</span></span>
+                </a>
+                <span class="auth-mobile-tag">Healthcare Portal</span>
+            </div>
+
+            <!-- Minimal Role Selector Tabs -->
+            <div class="auth-role-tabs-wrapper">
+                <div class="auth-role-tabs-label">Select Portal Interface:</div>
+                <div class="auth-role-tabs" role="tablist">
+                    <button type="button" class="auth-role-tab active" data-role="patient" id="tab-patient">
+                        Patient
+                    </button>
+                    <button type="button" class="auth-role-tab" data-role="doctor" id="tab-doctor">
+                        Doctor
+                    </button>
+                    <button type="button" class="auth-role-tab" data-role="admin" id="tab-admin">
+                        Admin
+                    </button>
+                    <button type="button" class="auth-role-tab" data-role="receptionist" id="tab-receptionist">
+                        Staff
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Header (Clean Typography, No Icon Bloat) -->
+            <div class="auth-card-header">
+                <h2 class="auth-card-title" id="authTitle">Sign In to MediConnect</h2>
+                <p class="auth-card-subtitle" id="authSubtitle">
+                    Access your patient appointments, telehealth consultations, and medical records.
+                </p>
+            </div>
+
+            <!-- Alert / Flash Messages -->
+            {% if messages %}
+                <div class="auth-messages">
+                    {% for message in messages %}
+                        <div class="auth-alert auth-alert-{{ message.tags }}">
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <!-- Login Form -->
+            <form method="POST" action="/login/" class="auth-form" id="loginForm">
+                {% csrf_token %}
+                
+                {% if request.GET.next %}
+                    <input type="hidden" name="next" value="{{ request.GET.next }}">
+                {% endif %}
+
+                <!-- Username or Email Field -->
+                <div class="form-group">
+                    <label for="username" class="form-label" id="usernameLabel">Username or Email Address</label>
+                    <input 
+                        type="text" 
+                        id="username" 
+                        name="username" 
+                        class="form-control" 
+                        placeholder="Enter username or email address" 
+                        value="{{ username|default:'' }}"
+                        required 
+                        autofocus
+                    >
+                    <div class="form-help-hint" id="usernameHint">
+                        Registered patients can use either their username or email.
+                    </div>
+                </div>
+
+                <!-- Password Field -->
+                <div class="form-group">
+                    <div class="password-label-row">
+                        <label for="password" class="form-label" style="margin-bottom: 0;">Password</label>
+                        <button type="button" class="auth-help-trigger" onclick="toggleHelpModal(true)">
+                            Need Help?
+                        </button>
+                    </div>
+                    <div style="position: relative;">
+                        <input 
+                            type="password" 
+                            id="password" 
+                            name="password" 
+                            class="form-control" 
+                            placeholder="Enter password" 
+                            style="padding-right: 4.5rem;"
+                            required
+                        >
+                        <button type="button" class="password-text-toggle" id="togglePasswordBtn" aria-label="Toggle password visibility">
+                            Show
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" class="btn btn-primary btn-block auth-btn-submit" id="submitBtn">
+                    <span id="submitBtnText">Sign In to Patient Portal</span>
+                    <span class="btn-arrow-icon">&rarr;</span>
+                </button>
+            </form>
+
+            <!-- Card Bottom Registration Prompt -->
+            <div class="auth-card-footer">
+                <div class="auth-register-banner" id="registerBanner">
+                    <span>New patient seeking care?</span>
+                    <a href="/register/" class="auth-action-link">Register Patient Account &rarr;</a>
+                </div>
+                <div class="auth-staff-disclaimer" id="staffDisclaimer">
+                    Clinical and administrative staff accounts are provisioned by Hospital Administration.
+                </div>
+            </div>
+
+            <!-- Public Utility Links -->
+            <div class="auth-public-nav">
+                <a href="/doctors/" class="public-nav-link">Doctor Directory</a>
+                <span class="nav-sep">&bull;</span>
+                <a href="/" class="public-nav-link">Home</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Assistance Modal -->
+<div class="auth-modal-backdrop" id="helpModal" style="display: none;">
+    <div class="auth-modal-box">
+        <div class="auth-modal-header">
+            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--text-dark);">MediConnect Portal Assistance</h3>
+            <button type="button" class="auth-modal-close" onclick="toggleHelpModal(false)">&times;</button>
+        </div>
+        <div class="auth-modal-body">
+            <p style="color: var(--text-secondary); margin-bottom: 1rem; line-height: 1.5; font-size: 13px;">
+                Standard development credentials for system evaluation:
+            </p>
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 0.75rem 1rem; font-size: 12.5px; line-height: 1.8;">
+                <div><strong>Patient:</strong> <code>patient_john</code> / <code>PatientPassword123!</code></div>
+                <div><strong>Doctor:</strong> <code>dr_smith</code> / <code>DoctorPassword123!</code></div>
+                <div><strong>Administrator:</strong> <code>admin</code> / <code>AdminPassword123!</code></div>
+                <div><strong>Staff / Receptionist:</strong> <code>receptionist_mary</code> / <code>ReceptionistPass123!</code></div>
+            </div>
+            <p style="color: var(--text-muted); font-size: 11.5px; margin-top: 1rem;">
+                For inactive accounts or password resets, contact your department administrator.
+            </p>
+        </div>
+        <div class="auth-modal-footer">
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleHelpModal(false)">Close</button>
         </div>
     </div>
 </div>
 {% endblock %}
 
+{% block extra_js %}
+<script>
+(function() {
+    const ROLE_CONFIGS = {
+        patient: {
+            title: "Sign In to MediConnect",
+            subtitle: "Access your patient appointments, telehealth consultations, and medical records.",
+            placeholder: "Enter username or email address",
+            hint: "Registered patients can use either their username or email.",
+            btnText: "Sign In to Patient Portal",
+            showRegister: true
+        },
+        doctor: {
+            title: "Doctor Clinical Workstation",
+            subtitle: "Access physician clinical workstation, patient charts, and appointment schedules.",
+            placeholder: "Enter doctor username (e.g. dr_smith)",
+            hint: "Physicians must use their registered hospital clinician ID.",
+            btnText: "Sign In to Doctor Workstation",
+            showRegister: false
+        },
+        admin: {
+            title: "Hospital Administrator Sign In",
+            subtitle: "Executive access for system configuration, user accounts, and clinical audit logs.",
+            placeholder: "Enter administrator username (e.g. admin)",
+            hint: "Administrative credentials provide master hospital operations access.",
+            btnText: "Sign In as Administrator",
+            showRegister: false
+        },
+        receptionist: {
+            title: "Front Desk & Staff Sign In",
+            subtitle: "Front desk triage, daily clinic rosters, and patient intake registry.",
+            placeholder: "Enter staff username (e.g. receptionist_mary)",
+            hint: "Authorized reception personnel for outpatient desk operations.",
+            btnText: "Sign In to Front Desk Hub",
+            showRegister: false
+        }
+    };
+
+    let currentRole = "patient";
+
+    function switchRole(roleKey) {
+        if (!ROLE_CONFIGS[roleKey]) return;
+        currentRole = roleKey;
+        const config = ROLE_CONFIGS[roleKey];
+
+        document.querySelectorAll('.auth-role-tab').forEach(tab => {
+            if (tab.getAttribute('data-role') === roleKey) {
+                tab.classList.add('active');
+            } else {
+                tab.classList.remove('active');
+            }
+        });
+
+        const titleEl = document.getElementById('authTitle');
+        const subtitleEl = document.getElementById('authSubtitle');
+        const usernameInput = document.getElementById('username');
+        const usernameHint = document.getElementById('usernameHint');
+        const submitBtnText = document.getElementById('submitBtnText');
+        const registerBanner = document.getElementById('registerBanner');
+
+        if (titleEl) titleEl.textContent = config.title;
+        if (subtitleEl) subtitleEl.textContent = config.subtitle;
+        if (usernameInput) usernameInput.placeholder = config.placeholder;
+        if (usernameHint) usernameHint.textContent = config.hint;
+        if (submitBtnText) submitBtnText.textContent = config.btnText;
+
+        if (registerBanner) {
+            registerBanner.style.display = config.showRegister ? 'flex' : 'none';
+        }
+    }
+
+    document.querySelectorAll('.auth-role-tab').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const role = this.getAttribute('data-role');
+            switchRole(role);
+        });
+    });
+
+    // Clean text-based password toggle
+    const togglePasswordBtn = document.getElementById('togglePasswordBtn');
+    const passwordInput = document.getElementById('password');
+
+    if (togglePasswordBtn && passwordInput) {
+        togglePasswordBtn.addEventListener('click', function() {
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                togglePasswordBtn.textContent = 'Hide';
+            } else {
+                passwordInput.type = 'password';
+                togglePasswordBtn.textContent = 'Show';
+            }
+        });
+    }
+
+    window.toggleHelpModal = function(show) {
+        const modal = document.getElementById('helpModal');
+        if (modal) {
+            modal.style.display = show ? 'flex' : 'none';
+        }
+    };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedRole = urlParams.get('role');
+    if (requestedRole && ROLE_CONFIGS[requestedRole.toLowerCase()]) {
+        switchRole(requestedRole.toLowerCase());
+    } else {
+        switchRole("patient");
+    }
+})();
+</script>
+{% endblock %}

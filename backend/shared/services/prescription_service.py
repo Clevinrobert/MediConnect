@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.core.exceptions import PermissionDenied
 from shared.permissions.rbac import RoleEnum
 from shared.services.clinical_audit_service import ClinicalAuditService
+from shared.services.notification_service import NotificationService
 
 
 class PrescriptionService:
@@ -192,6 +193,10 @@ class PrescriptionService:
             p.issued_at = timezone.now()
             p.save()
 
+            # Post-commit notification hook
+            rx_id = p.id
+            transaction.on_commit(lambda r=rx_id: NotificationService.notify_prescription_available(r))
+
             ClinicalAuditService.log_clinical_event(
                 action="PRESCRIPTION_ISSUE",
                 resource_type="Prescription",
@@ -328,7 +333,11 @@ class PrescriptionService:
         requesting_user_id: int,
         user_roles: List[str],
         patient_id: Optional[int] = None,
-        doctor_id: Optional[int] = None
+        doctor_id: Optional[int] = None,
+        status: Optional[str] = None,
+        page: Optional[int] = None,
+        page_size: Optional[int] = None,
+        ip_address: Optional[str] = None
     ) -> List[Dict[str, Any]]:
         """
         Lists prescriptions scoped to the authenticated caller's permitted role.
@@ -350,6 +359,13 @@ class PrescriptionService:
                 qs = qs.filter(patient_id=patient_id)
         else:
             raise PermissionDenied("Access Denied: Only patients and doctors can list clinical prescriptions.")
+
+        if status:
+            qs = qs.filter(status=status)
+
+        if page is not None and page_size is not None:
+            start = (page - 1) * page_size
+            qs = qs[start : start + page_size]
 
         return [PrescriptionService._serialize_prescription(p) for p in qs]
 

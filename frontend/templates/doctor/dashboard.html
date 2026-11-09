@@ -31,7 +31,7 @@
             <div>
                 {% if profile.is_available_for_telehealth %}
                     <span style="background: #e0f2fe; color: #0284c7; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600;">
-                        📹 Telehealth Enabled
+                        Telehealth Enabled
                     </span>
                 {% else %}
                     <span style="background: #fef2f2; color: #dc2626; padding: 0.25rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; font-weight: 600;">
@@ -45,7 +45,6 @@
     <!-- Dynamic Metrics Grid -->
     <div class="dashboard-grid">
         <div class="stat-card">
-            <div class="stat-icon" style="background: #e0f2fe; color: #0284c7;">📅</div>
             <div>
                 <div class="stat-val">{{ todays_count }}</div>
                 <div class="stat-label">Today's Appointments</div>
@@ -53,7 +52,6 @@
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon" style="background: #fef3c7; color: #d97706;">⚡</div>
             <div>
                 <div class="stat-val">{{ in_progress_count }}</div>
                 <div class="stat-label">In-Progress Consultations</div>
@@ -61,7 +59,6 @@
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon" style="background: #dcfce7; color: #16a34a;">✅</div>
             <div>
                 <div class="stat-val">{{ completed_count }}</div>
                 <div class="stat-label">Completed Consultations</div>
@@ -69,7 +66,6 @@
         </div>
 
         <div class="stat-card">
-            <div class="stat-icon" style="background: #f3e8ff; color: #7e22ce;">👥</div>
             <div>
                 <div class="stat-val">{{ active_patients_count }}</div>
                 <div class="stat-label">Active / Assigned Patients</div>
@@ -81,7 +77,7 @@
     <div style="margin-bottom: 2.5rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
             <h2 style="font-size: 1.2rem; color: var(--secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-                <span>🩺</span>
+                
                 <span>Active &amp; Eligible Consultations ({{ eligible_appointments|length }})</span>
             </h2>
             <span style="font-size: 0.85rem; color: var(--text-muted);">Ready for clinical documentation or in progress</span>
@@ -109,7 +105,7 @@
                             <div style="background: var(--bg-body); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem; margin: 0.75rem 0; font-size: 0.875rem;">
                                 <div><strong>Date:</strong> {{ apt.appointment_date }} &bull; <strong>Time:</strong> {{ apt.start_time }} &ndash; {{ apt.end_time }}</div>
                                 <div style="margin-top: 0.2rem; color: var(--text-muted);">
-                                    Mode: <strong>{% if apt.appointment_type == 'TELEHEALTH' %}📹 Telehealth Video{% else %}🏥 In-Person{% endif %}</strong>
+                                    Mode: <strong>{% if apt.appointment_type == 'TELEHEALTH' %}Telehealth Video{% else %}In-Person{% endif %}</strong>
                                 </div>
                             </div>
 
@@ -123,9 +119,9 @@
                         <div style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; text-align: right;">
                             <a href="/doctor/consultation/{{ apt.id }}/" class="btn {% if apt.status == 'IN_PROGRESS' %}btn-primary{% else %}btn-primary{% endif %}" style="padding: 0.45rem 1rem; font-size: 0.9rem; width: 100%;">
                                 {% if apt.status == 'IN_PROGRESS' %}
-                                    ⚡ Resume Consultation Workspace &rarr;
+                                    Resume Consultation Workspace &rarr;
                                 {% else %}
-                                    🩺 Open Consultation Workspace &rarr;
+                                    Open Consultation Workspace &rarr;
                                 {% endif %}
                             </a>
                         </div>
@@ -144,7 +140,7 @@
     <!-- Section 2: Today's Full Schedule Overview -->
     <div style="margin-bottom: 2.5rem;">
         <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
-            📅 Today's Complete Schedule ({{ todays_appointments|length }})
+            Today's Complete Schedule ({{ todays_appointments|length }})
         </h2>
         {% if todays_appointments %}
             <div style="overflow-x: auto;">
@@ -169,9 +165,9 @@
                                 </td>
                                 <td style="padding: 0.75rem 1rem;">
                                     {% if apt.appointment_type == 'TELEHEALTH' %}
-                                        <span style="color: #0284c7; font-weight: 500;">📹 Telehealth</span>
+                                        <span style="color: #0284c7; font-weight: 500;">Telehealth</span>
                                     {% else %}
-                                        <span style="color: #10b981; font-weight: 500;">🏥 In-Person</span>
+                                        <span style="color: #10b981; font-weight: 500;">In-Person</span>
                                     {% endif %}
                                 </td>
                                 <td style="padding: 0.75rem 1rem; max-width: 260px; color: var(--text-muted);">
@@ -218,7 +214,7 @@
     <!-- Section 3: Upcoming Future Appointments -->
     <div style="margin-bottom: 2.5rem;">
         <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
-            📅 Upcoming Consultations ({{ upcoming_appointments|length }})
+            Upcoming Consultations ({{ upcoming_appointments|length }})
         </h2>
         {% if upcoming_appointments %}
             <div style="overflow-x: auto;">
@@ -240,7 +236,7 @@
                                 <td style="padding: 0.75rem 1rem;">{{ apt.start_time }} &ndash; {{ apt.end_time }}</td>
                                 <td style="padding: 0.75rem 1rem;">{{ apt.patient_name }}</td>
                                 <td style="padding: 0.75rem 1rem;">
-                                    {% if apt.appointment_type == 'TELEHEALTH' %}📹 Telehealth{% else %}🏥 In-Person{% endif %}
+                                    {% if apt.appointment_type == 'TELEHEALTH' %}Telehealth{% else %}In-Person{% endif %}
                                 </td>
                                 <td style="padding: 0.75rem 1rem; color: var(--text-muted);">
                                     {{ apt.reason_for_visit|default:"Scheduled consultation"|truncatechars:45 }}
@@ -263,7 +259,7 @@
     <!-- Section 4: Recent Completed Consultations & Clinical Addenda -->
     <div>
         <h2 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 0.75rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
-            📁 Recent Completed Clinical Records ({{ completed_appointments|length }})
+            Recent Completed Clinical Records ({{ completed_appointments|length }})
         </h2>
         {% if completed_appointments %}
             <div style="overflow-x: auto;">

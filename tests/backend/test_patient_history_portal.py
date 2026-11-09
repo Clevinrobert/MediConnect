@@ -29,8 +29,8 @@ from shared.permissions.rbac import RoleEnum
 @pytest.fixture
 def patient_portal_fixture():
     """Provides seed patient, second patient (for IDOR tests), doctor, and clinical test encounters."""
-    dr = DoctorProfile.objects.filter(is_active=True).first()
-    pat1 = PatientProfile.objects.first()
+    dr = DoctorProfile.objects.get(user__username="dr_smith")
+    pat1 = PatientProfile.objects.get(user__username="patient_john")
 
     # Create distinct second patient for cross-patient IDOR testing
     u_other_pat, _ = User.objects.get_or_create(

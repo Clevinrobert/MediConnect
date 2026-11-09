@@ -13,6 +13,7 @@ from django.contrib import messages
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied
 from shared.permissions.rbac import RoleEnum, has_role, get_role_redirect_url
+from shared.services.user_service import UserService
 from shared.services.department_service import DepartmentService
 from shared.services.profile_service import ProfileService
 from shared.services.scheduling_service import SchedulingService
@@ -200,15 +201,14 @@ def admin_dashboard_view(request):
     total_patients = PatientProfile.objects.count()
     active_doctors = DoctorProfile.objects.filter(is_active=True).count()
 
-    total_appointments = Appointment.objects.count()
-    todays_appointments = Appointment.objects.filter(appointment_date=today).count()
-    upcoming_appointments = Appointment.objects.filter(
-        appointment_date__gt=today,
-        status__in=["CONFIRMED", "PENDING"]
-    ).count()
-    completed_appointments = Appointment.objects.filter(status="COMPLETED").count()
-    cancelled_appointments = Appointment.objects.filter(status="CANCELLED").count()
-    pending_appointments = Appointment.objects.filter(status="PENDING").count()
+    appointment_kpis = AppointmentService.get_appointment_kpi_summary()
+    total_appointments = appointment_kpis["total_appointments"]
+    todays_appointments = appointment_kpis["today_appointments"]
+    upcoming_appointments = appointment_kpis["upcoming_appointments"]
+    completed_appointments = appointment_kpis["completed_appointments"]
+    cancelled_appointments = appointment_kpis["cancelled_appointments"]
+    pending_appointments = appointment_kpis["pending_appointments"]
+    no_show_appointments = appointment_kpis["no_show_appointments"]
 
     # Recent operational appointments (operational fields only, zero clinical notes/reasons)
     recent_qs = (
@@ -230,6 +230,8 @@ def admin_dashboard_view(request):
             "status": a.status,
         })
 
+    schedule_kpis = SchedulingService.get_schedule_kpi_summary()
+
     context = {
         "title": "Hospital Administration Portal",
         "user": request.user,
@@ -244,7 +246,12 @@ def admin_dashboard_view(request):
         "completed_appointments": completed_appointments,
         "cancelled_appointments": cancelled_appointments,
         "pending_appointments": pending_appointments,
+        "no_show_appointments": no_show_appointments,
+        "appointment_kpis": appointment_kpis,
+        "department_breakdown": appointment_kpis["department_breakdown"],
+        "doctor_distribution": appointment_kpis["doctor_distribution"],
         "recent_appointments": recent_operational,
+        "schedule_kpis": schedule_kpis,
         "roles": request.user.role_names,
     }
     return render(request, "admin/dashboard.html", context)
@@ -395,35 +402,794 @@ def doctors_directory_view(request):
 @login_required
 @role_required(RoleEnum.ADMIN.value)
 def admin_departments_view(request):
-    """Manage hospital clinical departments and specialities."""
+    """
+    Hospital Administrator Department, Speciality, and Doctor Affiliation Management.
+    Provides complete lifecycle control: creation, editing, active status toggle,
+    relationship validation, and doctor department/speciality assignments.
+    """
     if request.method == "POST":
         action = request.POST.get("action")
         try:
             if action == "create_department":
-                name = request.POST.get("name", "")
-                code = request.POST.get("code", "")
-                desc = request.POST.get("description", "")
-                DepartmentService.create_department(name, code, desc)
-                messages.success(request, f"Department '{name}' created successfully.")
+                name = request.POST.get("name", "").strip()
+                code = request.POST.get("code", "").strip().upper()
+                desc = request.POST.get("description", "").strip()
+                raw_hod = request.POST.get("head_of_department_id")
+                hod_id = int(raw_hod) if raw_hod and raw_hod.isdigit() else None
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true" or "is_active" not in request.POST
+                DepartmentService.create_department(
+                    name=name,
+                    code=code,
+                    description=desc,
+                    head_of_department_id=hod_id,
+                    is_active=is_active
+                )
+                messages.success(request, f"Department '{name}' ({code}) created successfully.")
+
+            elif action == "edit_department":
+                dept_id = int(request.POST.get("department_id"))
+                name = request.POST.get("name", "").strip()
+                code = request.POST.get("code", "").strip().upper()
+                desc = request.POST.get("description", "").strip()
+                raw_hod = request.POST.get("head_of_department_id")
+                hod_id = int(raw_hod) if raw_hod and raw_hod.isdigit() else None
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true"
+                DepartmentService.update_department(
+                    department_id=dept_id,
+                    name=name,
+                    code=code,
+                    description=desc,
+                    head_of_department_id=hod_id,
+                    is_active=is_active
+                )
+                messages.success(request, f"Department '{name}' ({code}) updated successfully.")
+
+            elif action == "toggle_department_status":
+                dept_id = int(request.POST.get("department_id"))
+                target_status = request.POST.get("target_status", "").lower() == "true"
+                updated_dept = DepartmentService.set_department_status(dept_id, target_status)
+                status_label = "Active" if target_status else "Inactive"
+                messages.success(request, f"Department '{updated_dept['name']}' status set to {status_label}.")
+
             elif action == "create_speciality":
                 dept_id = int(request.POST.get("department_id"))
-                name = request.POST.get("name", "")
-                code = request.POST.get("code", "")
-                desc = request.POST.get("description", "")
-                DepartmentService.create_speciality(name, code, dept_id, desc)
-                messages.success(request, f"Speciality '{name}' created successfully.")
-        except Exception as e:
-            messages.error(request, f"Failed to perform action: {str(e)}")
-        return redirect("/admin/departments/")
+                name = request.POST.get("name", "").strip()
+                code = request.POST.get("code", "").strip().upper()
+                desc = request.POST.get("description", "").strip()
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true" or "is_active" not in request.POST
+                DepartmentService.create_speciality(
+                    name=name,
+                    code=code,
+                    department_id=dept_id,
+                    description=desc,
+                    is_active=is_active
+                )
+                messages.success(request, f"Speciality '{name}' ({code}) created successfully.")
 
-    departments = DepartmentService.list_departments()
-    specialities = DepartmentService.list_specialities()
+            elif action == "edit_speciality":
+                spec_id = int(request.POST.get("speciality_id"))
+                dept_id = int(request.POST.get("department_id"))
+                name = request.POST.get("name", "").strip()
+                code = request.POST.get("code", "").strip().upper()
+                desc = request.POST.get("description", "").strip()
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true"
+                DepartmentService.update_speciality(
+                    speciality_id=spec_id,
+                    name=name,
+                    code=code,
+                    department_id=dept_id,
+                    description=desc,
+                    is_active=is_active
+                )
+                messages.success(request, f"Speciality '{name}' ({code}) updated successfully.")
+
+            elif action == "toggle_speciality_status":
+                spec_id = int(request.POST.get("speciality_id"))
+                target_status = request.POST.get("target_status", "").lower() == "true"
+                updated_spec = DepartmentService.set_speciality_status(spec_id, target_status)
+                status_label = "Active" if target_status else "Inactive"
+                messages.success(request, f"Speciality '{updated_spec['name']}' status set to {status_label}.")
+
+            elif action == "assign_doctor_department":
+                doc_id = int(request.POST.get("doctor_id"))
+                raw_dept = request.POST.get("department_id")
+                dept_id = int(raw_dept) if raw_dept and raw_dept.isdigit() else None
+                res = DepartmentService.assign_doctor_department(doc_id, dept_id)
+                messages.success(request, f"{res['doctor_name']} department set to {res['department_name']}.")
+
+            elif action == "assign_doctor_specialities":
+                doc_id = int(request.POST.get("doctor_id"))
+                raw_specs = request.POST.getlist("speciality_ids")
+                spec_ids = [int(s) for s in raw_specs if s.isdigit()]
+                raw_prim = request.POST.get("primary_speciality_id")
+                prim_id = int(raw_prim) if raw_prim and raw_prim.isdigit() else None
+                res = DepartmentService.assign_doctor_specialities(doc_id, spec_ids, prim_id)
+                messages.success(request, f"{res['doctor_name']} assigned {res['speciality_count']} specialities.")
+
+            else:
+                messages.warning(request, f"Unknown action: '{action}'.")
+
+        except ValueError as e:
+            messages.error(request, str(e))
+        except Exception as e:
+            messages.error(request, f"Operation failed: {str(e)}")
+
+        redirect_tab = request.POST.get("current_tab", "")
+        redirect_url = "/admin/departments/"
+        if redirect_tab:
+            redirect_url += f"?tab={redirect_tab}"
+        return redirect(redirect_url)
+
+    # GET handling with filtering & search
+    search_query = request.GET.get("q", "").strip()
+    status_filter_raw = request.GET.get("status", "all").strip().lower()
+    active_tab = request.GET.get("tab", "departments").strip().lower()
+
+    if status_filter_raw == "active":
+        is_active_filter = True
+    elif status_filter_raw == "inactive":
+        is_active_filter = False
+    else:
+        is_active_filter = None
+
+    departments = DepartmentService.list_departments(
+        is_active=is_active_filter,
+        search_query=search_query if search_query else None
+    )
+
+    specialities = DepartmentService.list_specialities(
+        is_active=is_active_filter,
+        search_query=search_query if search_query else None
+    )
+
+    all_departments = DepartmentService.list_departments(is_active=None)
+    all_specialities = DepartmentService.list_specialities(is_active=None)
+    assignable_doctors = DepartmentService.list_assignable_doctors()
+
+    active_dept_count = len([d for d in all_departments if d["is_active"]])
+    active_spec_count = len([s for s in all_specialities if s["is_active"]])
 
     context = {
         "departments": departments,
         "specialities": specialities,
+        "all_departments": all_departments,
+        "active_departments": [d for d in all_departments if d["is_active"]],
+        "all_specialities": all_specialities,
+        "active_specialities": [s for s in all_specialities if s["is_active"]],
+        "doctors": assignable_doctors,
+        "search_query": search_query,
+        "status_filter": status_filter_raw,
+        "active_tab": active_tab,
+        "stats": {
+            "total_departments": len(all_departments),
+            "active_departments": active_dept_count,
+            "inactive_departments": len(all_departments) - active_dept_count,
+            "total_specialities": len(all_specialities),
+            "active_specialities": active_spec_count,
+            "inactive_specialities": len(all_specialities) - active_spec_count,
+            "total_doctors": len(assignable_doctors),
+        }
     }
     return render(request, "admin/departments.html", context)
+
+
+# =============================================================================
+# Phase 5C: User & Doctor Account Management Views
+# =============================================================================
+
+@login_required
+@role_required(RoleEnum.ADMIN.value)
+def admin_users_view(request):
+    """
+    Hospital Administrator User Management View.
+    Allows listing, searching, filtering, creating, editing, and toggling user accounts.
+    Includes protection against self-deactivation.
+    """
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "create_user":
+                username = request.POST.get("username", "").strip()
+                email = request.POST.get("email", "").strip()
+                password = request.POST.get("password", "")
+                phone = request.POST.get("phone", "").strip()
+                roles = request.POST.getlist("roles")
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true" or "is_active" not in request.POST
+                is_verified = request.POST.get("is_verified") == "on" or request.POST.get("is_verified") == "true"
+
+                created = UserService.admin_create_user(
+                    username=username,
+                    email=email,
+                    password=password,
+                    roles=roles,
+                    phone=phone,
+                    is_active=is_active,
+                    is_verified=is_verified,
+                    assigned_by_id=request.user.id,
+                )
+                messages.success(request, f"User account '{created['username']}' ({created['email']}) created successfully with role(s): {', '.join(created['roles'])}.")
+
+            elif action == "edit_user":
+                user_id = int(request.POST.get("user_id"))
+                email = request.POST.get("email", "").strip()
+                phone = request.POST.get("phone", "").strip()
+                roles = request.POST.getlist("roles")
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true"
+                is_verified = request.POST.get("is_verified") == "on" or request.POST.get("is_verified") == "true"
+
+                updated = UserService.admin_update_user(
+                    user_id=user_id,
+                    email=email,
+                    phone=phone,
+                    roles=roles if roles else None,
+                    is_active=is_active,
+                    is_verified=is_verified,
+                    requesting_user_id=request.user.id,
+                )
+                messages.success(request, f"User '{updated['username']}' updated successfully.")
+
+            elif action == "toggle_user_status":
+                user_id = int(request.POST.get("user_id"))
+                target_status = request.POST.get("target_status", "").lower() == "true"
+                updated = UserService.toggle_user_status(
+                    user_id=user_id,
+                    is_active=target_status,
+                    requesting_user_id=request.user.id,
+                )
+                status_str = "activated" if target_status else "deactivated"
+                messages.success(request, f"User '{updated['username']}' has been {status_str}.")
+
+            else:
+                messages.warning(request, f"Unknown action: '{action}'.")
+
+        except ValueError as e:
+            messages.error(request, str(e))
+        except Exception as e:
+            messages.error(request, f"User management action failed: {str(e)}")
+
+        # Preserve query params on redirect
+        q = request.POST.get("current_q", "")
+        role = request.POST.get("current_role", "")
+        status = request.POST.get("current_status", "")
+        params = []
+        if q:
+            params.append(f"q={q}")
+        if role:
+            params.append(f"role={role}")
+        if status:
+            params.append(f"status={status}")
+        return redirect(f"/admin/users/?{'&'.join(params)}" if params else "/admin/users/")
+
+    # GET handling
+    search_query = request.GET.get("q", "").strip()
+    role_filter = request.GET.get("role", "all").strip().upper()
+    status_filter_raw = request.GET.get("status", "all").strip().lower()
+
+    if status_filter_raw == "active":
+        is_active_filter = True
+    elif status_filter_raw == "inactive":
+        is_active_filter = False
+    else:
+        is_active_filter = None
+
+    selected_role = role_filter if role_filter in [r.value for r in RoleEnum] else None
+
+    users = UserService.list_users(
+        query=search_query if search_query else None,
+        role=selected_role,
+        is_active=is_active_filter,
+        limit=100
+    )
+
+    all_users = UserService.list_users(limit=1000)
+    active_count = len([u for u in all_users if u["is_active"]])
+    inactive_count = len(all_users) - active_count
+
+    role_counts = {r.value: 0 for r in RoleEnum}
+    for u in all_users:
+        for r in u["roles"]:
+            if r in role_counts:
+                role_counts[r] += 1
+
+    context = {
+        "users": users,
+        "search_query": search_query,
+        "role_filter": role_filter,
+        "status_filter": status_filter_raw,
+        "available_roles": [r.value for r in RoleEnum],
+        "stats": {
+            "total_users": len(all_users),
+            "active_users": active_count,
+            "inactive_users": inactive_count,
+            "patient_count": role_counts.get("PATIENT", 0),
+            "doctor_count": role_counts.get("DOCTOR", 0),
+            "receptionist_count": role_counts.get("RECEPTIONIST", 0),
+            "admin_count": role_counts.get("ADMIN", 0),
+        }
+    }
+    return render(request, "admin/users.html", context)
+
+
+@login_required
+@role_required(RoleEnum.ADMIN.value)
+def admin_doctors_view(request):
+    """
+    Hospital Administrator Doctor Account & Credential Management View.
+    Allows listing, searching, filtering, creating, editing, and toggling doctor profiles.
+    Synchronizes status between DoctorProfile and underlying User.
+    """
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "create_doctor":
+                username = request.POST.get("username", "").strip()
+                email = request.POST.get("email", "").strip()
+                password = request.POST.get("password", "")
+                phone = request.POST.get("phone", "").strip()
+                license_number = request.POST.get("license_number", "").strip().upper()
+
+                raw_dept = request.POST.get("department_id")
+                department_id = int(raw_dept) if raw_dept and raw_dept.isdigit() else None
+
+                raw_specs = request.POST.getlist("speciality_ids")
+                speciality_ids = [int(s) for s in raw_specs if s.isdigit()]
+
+                raw_prim = request.POST.get("primary_speciality_id")
+                primary_speciality_id = int(raw_prim) if raw_prim and raw_prim.isdigit() else None
+
+                consultation_fee = float(request.POST.get("consultation_fee", 0.00))
+                bio = request.POST.get("bio", "").strip()
+                qualifications = request.POST.get("qualifications", "").strip()
+                years_of_experience = int(request.POST.get("years_of_experience", 0))
+                is_available_for_telehealth = request.POST.get("is_available_for_telehealth") == "on" or request.POST.get("is_available_for_telehealth") == "true" or "is_available_for_telehealth" not in request.POST
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true" or "is_active" not in request.POST
+
+                created = ProfileService.admin_create_doctor(
+                    username=username,
+                    email=email,
+                    password=password,
+                    license_number=license_number,
+                    department_id=department_id,
+                    speciality_ids=speciality_ids,
+                    primary_speciality_id=primary_speciality_id,
+                    consultation_fee=consultation_fee,
+                    bio=bio,
+                    qualifications=qualifications,
+                    years_of_experience=years_of_experience,
+                    is_available_for_telehealth=is_available_for_telehealth,
+                    is_active=is_active,
+                    phone=phone,
+                    assigned_by_id=request.user.id,
+                )
+                messages.success(request, f"Doctor account Dr. {created['username']} ({created['license_number']}) created successfully.")
+
+            elif action == "edit_doctor":
+                doctor_id = int(request.POST.get("doctor_id"))
+                email = request.POST.get("email", "").strip() or None
+                phone = request.POST.get("phone", "").strip()
+                license_number = request.POST.get("license_number", "").strip().upper() or None
+
+                raw_dept = request.POST.get("department_id")
+                department_id = int(raw_dept) if raw_dept and raw_dept.isdigit() else None
+
+                raw_specs = request.POST.getlist("speciality_ids")
+                speciality_ids = [int(s) for s in raw_specs if s.isdigit()] if raw_specs else None
+
+                raw_prim = request.POST.get("primary_speciality_id")
+                primary_speciality_id = int(raw_prim) if raw_prim and raw_prim.isdigit() else None
+
+                raw_fee = request.POST.get("consultation_fee")
+                consultation_fee = float(raw_fee) if raw_fee else None
+
+                bio = request.POST.get("bio")
+                qualifications = request.POST.get("qualifications")
+
+                raw_exp = request.POST.get("years_of_experience")
+                years_of_experience = int(raw_exp) if raw_exp is not None and raw_exp != "" else None
+
+                is_available_for_telehealth = request.POST.get("is_available_for_telehealth") == "on" or request.POST.get("is_available_for_telehealth") == "true"
+                is_active = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true"
+
+                updated = ProfileService.admin_update_doctor(
+                    doctor_id=doctor_id,
+                    email=email,
+                    phone=phone,
+                    license_number=license_number,
+                    department_id=department_id,
+                    speciality_ids=speciality_ids,
+                    primary_speciality_id=primary_speciality_id,
+                    consultation_fee=consultation_fee,
+                    bio=bio,
+                    qualifications=qualifications,
+                    years_of_experience=years_of_experience,
+                    is_available_for_telehealth=is_available_for_telehealth,
+                    is_active=is_active,
+                )
+                messages.success(request, f"Doctor Dr. {updated['username']} profile and credentials updated successfully.")
+
+            elif action == "toggle_doctor_status":
+                doctor_id = int(request.POST.get("doctor_id"))
+                target_status = request.POST.get("target_status", "").lower() == "true"
+                updated = ProfileService.toggle_doctor_status(doctor_id, target_status)
+                status_str = "activated" if target_status else "deactivated"
+                messages.success(request, f"Doctor Dr. {updated['username']} status set to {status_str}.")
+
+            else:
+                messages.warning(request, f"Unknown action: '{action}'.")
+
+        except ValueError as e:
+            messages.error(request, str(e))
+        except Exception as e:
+            messages.error(request, f"Doctor management action failed: {str(e)}")
+
+        q = request.POST.get("current_q", "")
+        dept = request.POST.get("current_dept", "")
+        spec = request.POST.get("current_spec", "")
+        status = request.POST.get("current_status", "")
+        params = []
+        if q:
+            params.append(f"q={q}")
+        if dept:
+            params.append(f"department_id={dept}")
+        if spec:
+            params.append(f"speciality_id={spec}")
+        if status:
+            params.append(f"status={status}")
+        return redirect(f"/admin/doctors/?{'&'.join(params)}" if params else "/admin/doctors/")
+
+    # GET handling
+    search_query = request.GET.get("q", "").strip()
+    raw_dept = request.GET.get("department_id", "").strip()
+    selected_dept = int(raw_dept) if raw_dept.isdigit() else None
+    raw_spec = request.GET.get("speciality_id", "").strip()
+    selected_spec = int(raw_spec) if raw_spec.isdigit() else None
+    status_filter_raw = request.GET.get("status", "all").strip().lower()
+
+    if status_filter_raw == "active":
+        is_active_filter = True
+    elif status_filter_raw == "inactive":
+        is_active_filter = False
+    else:
+        is_active_filter = None
+
+    doctors = ProfileService.admin_list_doctors(
+        query=search_query if search_query else None,
+        department_id=selected_dept,
+        speciality_id=selected_spec,
+        is_active=is_active_filter,
+        limit=100
+    )
+
+    all_doctors = ProfileService.admin_list_doctors(limit=500)
+    departments = DepartmentService.list_departments()
+    specialities = DepartmentService.list_specialities()
+
+    active_count = len([d for d in all_doctors if d["is_active"]])
+    inactive_count = len(all_doctors) - active_count
+    telehealth_count = len([d for d in all_doctors if d["is_available_for_telehealth"]])
+
+    context = {
+        "doctors": doctors,
+        "departments": departments,
+        "active_departments": [d for d in departments if d["is_active"]],
+        "specialities": specialities,
+        "active_specialities": [s for s in specialities if s["is_active"]],
+        "search_query": search_query,
+        "selected_department": selected_dept or "",
+        "selected_speciality": selected_spec or "",
+        "status_filter": status_filter_raw,
+        "stats": {
+            "total_doctors": len(all_doctors),
+            "active_doctors": active_count,
+            "inactive_doctors": inactive_count,
+            "telehealth_doctors": telehealth_count,
+            "total_departments": len(departments),
+        }
+    }
+    return render(request, "admin/doctors.html", context)
+
+
+# =============================================================================
+# Phase 5D: Schedule & Holiday Administration Views
+# =============================================================================
+
+@login_required
+@role_required(RoleEnum.ADMIN.value)
+def admin_schedules_view(request):
+    """
+    Hospital Administrator Doctor Schedules, Breaks, Holidays & Unavailable Periods Hub.
+    Allows centralized schedule planning, break coordination, hospital closure declarations,
+    and doctor unavailability management with tabbed navigation and capacity KPIs.
+    """
+    from apps.core.models import WEEKDAY_CHOICES, DoctorProfile
+
+    active_tab = request.GET.get("tab", "schedules").strip().lower()
+    if active_tab not in ["schedules", "breaks", "holidays", "unavailability"]:
+        active_tab = "schedules"
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        redirect_tab = request.POST.get("tab", active_tab)
+        current_doctor = request.POST.get("current_doctor", "")
+        current_weekday = request.POST.get("current_weekday", "")
+        current_status = request.POST.get("current_status", "")
+
+        try:
+            # -------------------------------------------------------------
+            # Schedules
+            # -------------------------------------------------------------
+            if action == "create_schedule":
+                doctor_id = int(request.POST.get("doctor_id"))
+                weekday = int(request.POST.get("weekday"))
+                start_parts = request.POST.get("start_time", "").split(":")
+                end_parts = request.POST.get("end_time", "").split(":")
+                start_t = time(int(start_parts[0]), int(start_parts[1]))
+                end_t = time(int(end_parts[0]), int(end_parts[1]))
+                duration = int(request.POST.get("slot_duration_minutes", 30))
+                eff_from_raw = request.POST.get("effective_from", "").strip()
+                eff_until_raw = request.POST.get("effective_until", "").strip()
+                eff_from = date.fromisoformat(eff_from_raw) if eff_from_raw else None
+                eff_until = date.fromisoformat(eff_until_raw) if eff_until_raw else None
+                is_act = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true" or "is_active" not in request.POST
+
+                SchedulingService.create_or_update_schedule(
+                    doctor_id=doctor_id,
+                    weekday=weekday,
+                    start_time=start_t,
+                    end_time=end_t,
+                    slot_duration_minutes=duration,
+                    effective_from=eff_from,
+                    effective_until=eff_until,
+                    is_active=is_act
+                )
+                messages.success(request, "Doctor working schedule shift created successfully.")
+
+            elif action == "edit_schedule":
+                schedule_id = int(request.POST.get("schedule_id"))
+                doctor_id = int(request.POST.get("doctor_id"))
+                weekday = int(request.POST.get("weekday"))
+                start_parts = request.POST.get("start_time", "").split(":")
+                end_parts = request.POST.get("end_time", "").split(":")
+                start_t = time(int(start_parts[0]), int(start_parts[1]))
+                end_t = time(int(end_parts[0]), int(end_parts[1]))
+                duration = int(request.POST.get("slot_duration_minutes", 30))
+                eff_from_raw = request.POST.get("effective_from", "").strip()
+                eff_until_raw = request.POST.get("effective_until", "").strip()
+                eff_from = date.fromisoformat(eff_from_raw) if eff_from_raw else None
+                eff_until = date.fromisoformat(eff_until_raw) if eff_until_raw else None
+                is_act = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true"
+
+                SchedulingService.create_or_update_schedule(
+                    doctor_id=doctor_id,
+                    weekday=weekday,
+                    start_time=start_t,
+                    end_time=end_t,
+                    slot_duration_minutes=duration,
+                    effective_from=eff_from,
+                    effective_until=eff_until,
+                    schedule_id=schedule_id,
+                    is_active=is_act
+                )
+                messages.success(request, "Working schedule updated successfully.")
+
+            elif action == "toggle_schedule_status":
+                schedule_id = int(request.POST.get("schedule_id"))
+                target_status = request.POST.get("target_status", "").lower() == "true"
+                SchedulingService.toggle_schedule_status(schedule_id, target_status)
+                status_str = "activated" if target_status else "deactivated"
+                messages.success(request, f"Schedule shift {status_str} successfully.")
+
+            elif action == "delete_schedule":
+                schedule_id = int(request.POST.get("schedule_id"))
+                SchedulingService.delete_schedule(schedule_id)
+                messages.success(request, "Working schedule shift deleted successfully.")
+
+            # -------------------------------------------------------------
+            # Breaks
+            # -------------------------------------------------------------
+            elif action == "create_break":
+                doctor_id = int(request.POST.get("doctor_id"))
+                raw_weekday = request.POST.get("weekday", "").strip()
+                weekday = int(raw_weekday) if raw_weekday.isdigit() else None
+                start_parts = request.POST.get("start_time", "").split(":")
+                end_parts = request.POST.get("end_time", "").split(":")
+                start_t = time(int(start_parts[0]), int(start_parts[1]))
+                end_t = time(int(end_parts[0]), int(end_parts[1]))
+                desc = request.POST.get("description", "Lunch Break").strip()
+                eff_from_raw = request.POST.get("effective_from", "").strip()
+                eff_until_raw = request.POST.get("effective_until", "").strip()
+                eff_from = date.fromisoformat(eff_from_raw) if eff_from_raw else None
+                eff_until = date.fromisoformat(eff_until_raw) if eff_until_raw else None
+
+                SchedulingService.create_or_update_break(
+                    doctor_id=doctor_id,
+                    start_time=start_t,
+                    end_time=end_t,
+                    description=desc,
+                    weekday=weekday,
+                    effective_from=eff_from,
+                    effective_until=eff_until
+                )
+                messages.success(request, "Doctor break scheduled successfully.")
+
+            elif action == "edit_break":
+                break_id = int(request.POST.get("break_id"))
+                doctor_id = int(request.POST.get("doctor_id"))
+                raw_weekday = request.POST.get("weekday", "").strip()
+                weekday = int(raw_weekday) if raw_weekday.isdigit() else None
+                start_parts = request.POST.get("start_time", "").split(":")
+                end_parts = request.POST.get("end_time", "").split(":")
+                start_t = time(int(start_parts[0]), int(start_parts[1]))
+                end_t = time(int(end_parts[0]), int(end_parts[1]))
+                desc = request.POST.get("description", "Lunch Break").strip()
+                eff_from_raw = request.POST.get("effective_from", "").strip()
+                eff_until_raw = request.POST.get("effective_until", "").strip()
+                eff_from = date.fromisoformat(eff_from_raw) if eff_from_raw else None
+                eff_until = date.fromisoformat(eff_until_raw) if eff_until_raw else None
+                is_act = request.POST.get("is_active") == "on" or request.POST.get("is_active") == "true"
+
+                SchedulingService.create_or_update_break(
+                    doctor_id=doctor_id,
+                    start_time=start_t,
+                    end_time=end_t,
+                    description=desc,
+                    weekday=weekday,
+                    effective_from=eff_from,
+                    effective_until=eff_until,
+                    break_id=break_id,
+                    is_active=is_act
+                )
+                messages.success(request, "Doctor break updated successfully.")
+
+            elif action == "toggle_break_status":
+                break_id = int(request.POST.get("break_id"))
+                target_status = request.POST.get("target_status", "").lower() == "true"
+                SchedulingService.toggle_break_status(break_id, target_status)
+                status_str = "activated" if target_status else "deactivated"
+                messages.success(request, f"Doctor break {status_str} successfully.")
+
+            elif action == "delete_break":
+                break_id = int(request.POST.get("break_id"))
+                SchedulingService.delete_break(break_id)
+                messages.success(request, "Doctor break deleted successfully.")
+
+            # -------------------------------------------------------------
+            # Holidays
+            # -------------------------------------------------------------
+            elif action == "create_holiday":
+                raw_doc = request.POST.get("doctor_id", "").strip()
+                doctor_id = int(raw_doc) if raw_doc.isdigit() else None
+                h_date_raw = request.POST.get("holiday_date", "").strip()
+                h_date = date.fromisoformat(h_date_raw)
+                desc = request.POST.get("description", "").strip()
+
+                result = SchedulingService.create_hospital_holiday(
+                    holiday_date=h_date,
+                    description=desc,
+                    doctor_id=doctor_id
+                )
+                if result.get("hospital_wide"):
+                    messages.success(
+                        request,
+                        f"Hospital-wide holiday for {result['holiday_date']} declared ({result['created_count']} doctor records registered)."
+                    )
+                else:
+                    messages.success(request, f"Holiday on {result['holiday_date']} scheduled for doctor.")
+
+            elif action == "delete_holiday":
+                holiday_id = int(request.POST.get("holiday_id"))
+                SchedulingService.delete_holiday_by_id(holiday_id)
+                messages.success(request, "Holiday record removed successfully.")
+
+            # -------------------------------------------------------------
+            # Unavailable Periods
+            # -------------------------------------------------------------
+            elif action == "create_unavailable_period":
+                doctor_id = int(request.POST.get("doctor_id"))
+                st_raw = request.POST.get("start_datetime", "").strip()
+                et_raw = request.POST.get("end_datetime", "").strip()
+                st_dt = datetime.fromisoformat(st_raw)
+                et_dt = datetime.fromisoformat(et_raw)
+                reason = request.POST.get("reason", "").strip()
+
+                SchedulingService.create_unavailable_period(
+                    doctor_id=doctor_id,
+                    start_datetime=st_dt,
+                    end_datetime=et_dt,
+                    reason=reason,
+                    user_id=request.user.id
+                )
+                messages.success(request, "Doctor unavailable period created successfully.")
+
+            elif action == "edit_unavailable_period":
+                period_id = int(request.POST.get("period_id"))
+                st_raw = request.POST.get("start_datetime", "").strip()
+                et_raw = request.POST.get("end_datetime", "").strip()
+                st_dt = datetime.fromisoformat(st_raw)
+                et_dt = datetime.fromisoformat(et_raw)
+                reason = request.POST.get("reason", "").strip()
+
+                SchedulingService.update_unavailable_period(
+                    period_id=period_id,
+                    start_datetime=st_dt,
+                    end_datetime=et_dt,
+                    reason=reason
+                )
+                messages.success(request, "Doctor unavailable period updated successfully.")
+
+            elif action == "delete_unavailable_period":
+                period_id = int(request.POST.get("period_id"))
+                SchedulingService.delete_unavailable_period(period_id)
+                messages.success(request, "Doctor unavailable period removed successfully.")
+
+            else:
+                messages.warning(request, f"Unknown action: '{action}'.")
+
+        except ValueError as e:
+            messages.error(request, str(e))
+        except Exception as e:
+            messages.error(request, f"Operation failed: {str(e)}")
+
+        redirect_url = f"/admin/schedules/?tab={redirect_tab}"
+        if current_doctor:
+            redirect_url += f"&doctor_id={current_doctor}"
+        if current_weekday:
+            redirect_url += f"&weekday={current_weekday}"
+        if current_status:
+            redirect_url += f"&status={current_status}"
+        return redirect(redirect_url)
+
+    # GET handling
+    raw_doc = request.GET.get("doctor_id", "").strip()
+    selected_doc = int(raw_doc) if raw_doc.isdigit() else None
+    raw_weekday = request.GET.get("weekday", "").strip()
+    selected_weekday = int(raw_weekday) if raw_weekday.isdigit() else None
+    status_filter_raw = request.GET.get("status", "all").strip().lower()
+
+    if status_filter_raw == "active":
+        is_active_filter = True
+    elif status_filter_raw == "inactive":
+        is_active_filter = False
+    else:
+        is_active_filter = None
+
+    schedules = SchedulingService.admin_list_schedules(
+        doctor_id=selected_doc,
+        weekday=selected_weekday,
+        is_active=is_active_filter
+    )
+    breaks = SchedulingService.admin_list_breaks(
+        doctor_id=selected_doc,
+        weekday=selected_weekday,
+        is_active=is_active_filter
+    )
+    holidays = SchedulingService.admin_list_holidays(
+        doctor_id=selected_doc,
+        upcoming_only=False
+    )
+    unavailable_periods = SchedulingService.admin_list_unavailable_periods(
+        doctor_id=selected_doc,
+        upcoming_only=False
+    )
+
+    doctors = DoctorProfile.objects.select_related("user", "department").filter(is_active=True).order_by("user__username")
+    kpi = SchedulingService.get_schedule_kpi_summary()
+
+    context = {
+        "active_tab": active_tab,
+        "selected_doctor": selected_doc or "",
+        "selected_weekday": selected_weekday if selected_weekday is not None else "",
+        "status_filter": status_filter_raw,
+        "schedules": schedules,
+        "breaks": breaks,
+        "holidays": holidays,
+        "unavailable_periods": unavailable_periods,
+        "doctors": doctors,
+        "weekday_choices": WEEKDAY_CHOICES,
+        "kpi": kpi,
+    }
+    return render(request, "admin/schedules.html", context)
+
 
 
 # -----------------------------------------------------------------------------
@@ -690,7 +1456,20 @@ def receptionist_appointments_manage_view(request):
                     requesting_user_id=request.user.id,
                     user_roles=request.user.role_names
                 )
-                messages.success(request, "Appointment cancelled.")
+                messages.success(request, f"Appointment #{apt_id} cancelled.")
+            except Exception as e:
+                messages.error(request, f"Operation failed: {str(e)}")
+        elif action == "confirm":
+            try:
+                AppointmentService.admin_update_status(
+                    appointment_id=apt_id,
+                    new_status="CONFIRMED",
+                    reason="Confirmed by front desk receptionist",
+                    requesting_user_id=request.user.id,
+                    user_roles=request.user.role_names,
+                    ip_address=_get_client_ip(request)
+                )
+                messages.success(request, f"Appointment #{apt_id} confirmed.")
             except Exception as e:
                 messages.error(request, f"Operation failed: {str(e)}")
 
@@ -700,15 +1479,177 @@ def receptionist_appointments_manage_view(request):
 @login_required
 @role_required(RoleEnum.ADMIN.value)
 def admin_appointments_view(request):
-    """Master oversight list of all hospital appointments for system administrators."""
-    apts = AppointmentService.list_appointments(
-        requesting_user_id=request.user.id,
-        user_roles=request.user.role_names
+    """
+    Hospital Administrator Central Appointment Oversight Hub.
+    Provides multi-criteria search, filtering, pagination, live KPI statistics,
+    and administrative operations (reschedule, cancel, confirm, no-show).
+    """
+    from datetime import datetime, time
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        apt_id_str = request.POST.get("appointment_id", "")
+        apt_id = int(apt_id_str) if apt_id_str.isdigit() else 0
+        client_ip = _get_client_ip(request)
+
+        try:
+            if action == "confirm":
+                AppointmentService.admin_update_status(
+                    appointment_id=apt_id,
+                    new_status="CONFIRMED",
+                    reason="Confirmed by hospital administrator",
+                    requesting_user_id=request.user.id,
+                    user_roles=request.user.role_names,
+                    ip_address=client_ip
+                )
+                messages.success(request, f"Appointment #{apt_id} confirmed successfully.")
+
+            elif action == "cancel":
+                reason = request.POST.get("reason", "").strip()
+                if not reason:
+                    messages.error(request, "A cancellation reason is required.")
+                else:
+                    AppointmentService.cancel_appointment(
+                        appointment_id=apt_id,
+                        reason=reason,
+                        requesting_user_id=request.user.id,
+                        user_roles=request.user.role_names
+                    )
+                    messages.success(request, f"Appointment #{apt_id} has been cancelled and the slot released.")
+
+            elif action == "no_show":
+                AppointmentService.admin_update_status(
+                    appointment_id=apt_id,
+                    new_status="NO_SHOW",
+                    reason=request.POST.get("reason", "Patient did not attend"),
+                    requesting_user_id=request.user.id,
+                    user_roles=request.user.role_names,
+                    ip_address=client_ip
+                )
+                messages.success(request, f"Appointment #{apt_id} marked as NO-SHOW.")
+
+            elif action == "reschedule":
+                new_date_str = request.POST.get("new_date", "").strip()
+                new_start_time_str = request.POST.get("new_start_time", "").strip()
+                new_end_time_str = request.POST.get("new_end_time", "").strip()
+                new_doc_id_str = request.POST.get("new_doctor_id", "").strip()
+                new_doc_id = int(new_doc_id_str) if new_doc_id_str.isdigit() else None
+
+                if not (new_date_str and new_start_time_str and new_end_time_str):
+                    messages.error(request, "New date, start time, and end time are required.")
+                else:
+                    new_date = datetime.strptime(new_date_str, "%Y-%m-%d").date()
+                    s_parts = [int(p) for p in new_start_time_str.split(":")]
+                    e_parts = [int(p) for p in new_end_time_str.split(":")]
+                    new_start_t = time(s_parts[0], s_parts[1])
+                    new_end_t = time(e_parts[0], e_parts[1])
+
+                    AppointmentService.reschedule_appointment(
+                        appointment_id=apt_id,
+                        new_date=new_date,
+                        new_start_time=new_start_t,
+                        new_end_time=new_end_t,
+                        requesting_user_id=request.user.id,
+                        user_roles=request.user.role_names,
+                        new_doctor_id=new_doc_id
+                    )
+                    messages.success(request, f"Appointment #{apt_id} rescheduled to {new_date_str} {new_start_time_str}-{new_end_time_str}.")
+
+            else:
+                messages.error(request, f"Unknown action '{action}'.")
+
+        except AppointmentConflictError as e:
+            messages.error(request, f"Scheduling Conflict: {str(e)}")
+        except Exception as e:
+            messages.error(request, f"Operation failed: {str(e)}")
+
+        query_string = request.GET.urlencode()
+        redirect_url = f"/admin/appointments/?{query_string}" if query_string else "/admin/appointments/"
+        return redirect(redirect_url)
+
+    # GET Request: Parse filters, search query, date ranges, and pagination
+    q = request.GET.get("q", "").strip()
+    dept_id = request.GET.get("department_id", "").strip()
+    doc_id = request.GET.get("doctor_id", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+    apt_type = request.GET.get("type", "").strip()
+    date_preset = request.GET.get("preset", "").strip()
+    date_from_str = request.GET.get("date_from", "").strip()
+    date_to_str = request.GET.get("date_to", "").strip()
+    page_str = request.GET.get("page", "1").strip()
+
+    date_from = None
+    if date_from_str:
+        try:
+            date_from = datetime.strptime(date_from_str, "%Y-%m-%d").date()
+        except Exception:
+            pass
+
+    date_to = None
+    if date_to_str:
+        try:
+            date_to = datetime.strptime(date_to_str, "%Y-%m-%d").date()
+        except Exception:
+            pass
+
+    page = int(page_str) if page_str.isdigit() and int(page_str) > 0 else 1
+
+    res = AppointmentService.admin_list_appointments(
+        search_query=q or None,
+        department_id=int(dept_id) if dept_id.isdigit() else None,
+        doctor_id=int(doc_id) if doc_id.isdigit() else None,
+        status=status_filter or None,
+        appointment_type=apt_type or None,
+        date_from=date_from,
+        date_to=date_to,
+        date_preset=date_preset or None,
+        page=page,
+        page_size=20
     )
+
+    departments = DepartmentService.list_departments()
+    doctors = ProfileService.search_doctors()
+    kpis = AppointmentService.get_appointment_kpi_summary()
+
+    get_params = request.GET.copy()
+    if "page" in get_params:
+        del get_params["page"]
+    base_query_string = get_params.urlencode()
+
+    today_str = (timezone.localdate() if hasattr(timezone, "localdate") else date.today()).isoformat()
+
     context = {
-        "appointments": apts,
+        "appointments": res["items"],
+        "total": res["total"],
+        "page": res["page"],
+        "page_size": res["page_size"],
+        "total_pages": res["total_pages"],
+        "departments": departments,
+        "doctors": doctors,
+        "kpis": kpis,
+        "q": q,
+        "selected_department_id": dept_id,
+        "selected_doctor_id": doc_id,
+        "selected_status": status_filter,
+        "selected_type": apt_type,
+        "selected_preset": date_preset,
+        "date_from": date_from_str,
+        "date_to": date_to_str,
+        "base_query_string": base_query_string,
+        "today_str": today_str,
     }
     return render(request, "admin/appointments.html", context)
+
+
+@login_required
+@role_required(RoleEnum.ADMIN.value)
+def admin_appointment_detail_json_view(request, appointment_id: int):
+    """Returns appointment detail JSON for client-side modal inspection."""
+    from django.http import JsonResponse
+    detail = AppointmentService.admin_get_appointment_detail(appointment_id)
+    if not detail:
+        return JsonResponse({"error": "Appointment not found."}, status=404)
+    return JsonResponse(detail)
 
 
 # -----------------------------------------------------------------------------
@@ -1339,3 +2280,388 @@ def doctor_prescription_download_view(request, prescription_id):
     response["Pragma"] = "no-cache"
     response["Expires"] = "0"
     return response
+
+
+# =============================================================================
+# Phase 6 Patient Management & Medical Records Views
+# =============================================================================
+
+@login_required
+@role_required(RoleEnum.ADMIN.value)
+def admin_patients_view(request):
+    """
+    Administrative Patient Oversight and Registration Dashboard.
+    Supports multi-criteria search, pagination, status filtering, and walk-in registration.
+    """
+    from shared.services.patient_service import PatientService
+    from datetime import datetime
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "register":
+            username = request.POST.get("username", "").strip()
+            email = request.POST.get("email", "").strip()
+            phone = request.POST.get("phone", "").strip()
+            dob_str = request.POST.get("date_of_birth", "").strip()
+            gender = request.POST.get("gender", "").strip()
+            blood_group = request.POST.get("blood_group", "UNKNOWN").strip()
+            em_name = request.POST.get("emergency_contact_name", "").strip()
+            em_phone = request.POST.get("emergency_contact_phone", "").strip()
+            address = request.POST.get("address", "").strip()
+            med_summary = request.POST.get("medical_history_summary", "").strip()
+            client_ip = _get_client_ip(request)
+
+            dob = None
+            if dob_str:
+                try:
+                    dob = datetime.strptime(dob_str, "%Y-%m-%d").date()
+                except Exception:
+                    pass
+
+            try:
+                PatientService.register_patient(
+                    username=username,
+                    email=email,
+                    phone=phone,
+                    date_of_birth=dob,
+                    gender=gender,
+                    blood_group=blood_group,
+                    emergency_contact_name=em_name,
+                    emergency_contact_phone=em_phone,
+                    address=address,
+                    medical_history_summary=med_summary,
+                    creator_id=request.user.id,
+                    client_ip=client_ip
+                )
+                messages.success(request, f"Patient '{username}' registered successfully.")
+            except Exception as e:
+                messages.error(request, f"Patient registration failed: {str(e)}")
+
+        return redirect("/admin/patients/")
+
+    # GET
+    from shared.services.patient_service import PatientService
+    q = request.GET.get("q", "").strip()
+    status_filter = request.GET.get("status", "").strip()
+    page_str = request.GET.get("page", "1").strip()
+    page = int(page_str) if page_str.isdigit() and int(page_str) > 0 else 1
+
+    is_active = None
+    if status_filter == "active":
+        is_active = True
+    elif status_filter == "inactive":
+        is_active = False
+
+    data = PatientService.list_patients(
+        search_query=q or None,
+        is_active=is_active,
+        page=page,
+        page_size=20
+    )
+
+    context = {
+        "patients": data["items"],
+        "total": data["total"],
+        "page": data["page"],
+        "page_size": data["page_size"],
+        "total_pages": data["total_pages"],
+        "q": q,
+        "status_filter": status_filter,
+    }
+    return render(request, "admin/patients.html", context)
+
+
+@login_required
+@role_required(RoleEnum.ADMIN.value)
+def admin_patient_detail_view(request, patient_id: int):
+    """
+    Administrative Patient Detail and Profile Editor.
+    Provides demographic inspection, editing, and appointment history.
+    Strictly masks confidential clinical notes and diagnoses.
+    """
+    from shared.services.patient_service import PatientService
+    from datetime import datetime
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "update":
+            phone = request.POST.get("phone", "").strip()
+            dob_str = request.POST.get("date_of_birth", "").strip()
+            gender = request.POST.get("gender", "").strip()
+            blood_group = request.POST.get("blood_group", "").strip()
+            em_name = request.POST.get("emergency_contact_name", "").strip()
+            em_phone = request.POST.get("emergency_contact_phone", "").strip()
+            address = request.POST.get("address", "").strip()
+            is_active_str = request.POST.get("is_active", "true").strip()
+            is_active = (is_active_str.lower() == "true")
+            client_ip = _get_client_ip(request)
+
+            dob = None
+            if dob_str:
+                try:
+                    dob = datetime.strptime(dob_str, "%Y-%m-%d").date()
+                except Exception:
+                    pass
+
+            try:
+                PatientService.update_patient_profile(
+                    patient_id=patient_id,
+                    requesting_user_id=request.user.id,
+                    user_roles=request.user.role_names,
+                    phone=phone,
+                    date_of_birth=dob,
+                    gender=gender,
+                    blood_group=blood_group,
+                    emergency_contact_name=em_name,
+                    emergency_contact_phone=em_phone,
+                    address=address,
+                    is_active=is_active,
+                    client_ip=client_ip
+                )
+                messages.success(request, "Patient profile updated successfully.")
+            except Exception as e:
+                messages.error(request, f"Update failed: {str(e)}")
+
+        return redirect(f"/admin/patients/{patient_id}/")
+
+    # GET
+    from shared.services.patient_service import PatientService
+    try:
+        patient = PatientService.get_patient_detail(
+            patient_id=patient_id,
+            requesting_user_id=request.user.id,
+            user_roles=request.user.role_names
+        )
+        appointments = PatientService.get_patient_appointments(
+            patient_id=patient_id,
+            requesting_user_id=request.user.id,
+            user_roles=request.user.role_names,
+            page=1,
+            page_size=10
+        )
+    except Exception as e:
+        messages.error(request, str(e))
+        return redirect("/admin/patients/")
+
+    context = {
+        "patient": patient,
+        "appointments": appointments,
+    }
+    return render(request, "admin/patient_detail.html", context)
+
+
+@login_required
+@role_required(RoleEnum.RECEPTIONIST.value)
+def receptionist_patients_view(request):
+    """
+    Receptionist Front-Desk Patient Intake Registry and Directory.
+    Supports walk-in patient search, new patient registration, and direct visit booking.
+    """
+    from shared.services.patient_service import PatientService
+    from datetime import datetime
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "register":
+            username = request.POST.get("username", "").strip()
+            email = request.POST.get("email", "").strip()
+            phone = request.POST.get("phone", "").strip()
+            dob_str = request.POST.get("date_of_birth", "").strip()
+            gender = request.POST.get("gender", "").strip()
+            blood_group = request.POST.get("blood_group", "UNKNOWN").strip()
+            em_name = request.POST.get("emergency_contact_name", "").strip()
+            em_phone = request.POST.get("emergency_contact_phone", "").strip()
+            address = request.POST.get("address", "").strip()
+            client_ip = _get_client_ip(request)
+
+            dob = None
+            if dob_str:
+                try:
+                    dob = datetime.strptime(dob_str, "%Y-%m-%d").date()
+                except Exception:
+                    pass
+
+            try:
+                new_pat = PatientService.register_patient(
+                    username=username,
+                    email=email,
+                    phone=phone,
+                    date_of_birth=dob,
+                    gender=gender,
+                    blood_group=blood_group,
+                    emergency_contact_name=em_name,
+                    emergency_contact_phone=em_phone,
+                    address=address,
+                    creator_id=request.user.id,
+                    client_ip=client_ip
+                )
+                messages.success(request, f"Patient '{username}' registered. You may now book an appointment.")
+                return redirect(f"/patient/appointments/book/?patient_id={new_pat['id']}")
+            except Exception as e:
+                messages.error(request, f"Registration failed: {str(e)}")
+
+        return redirect("/receptionist/patients/")
+
+    # GET
+    from shared.services.patient_service import PatientService
+    q = request.GET.get("q", "").strip()
+    data = PatientService.list_patients(search_query=q or None, is_active=True, page=1, page_size=50)
+
+    context = {
+        "patients": data["items"],
+        "total": data["total"],
+        "q": q,
+    }
+    return render(request, "receptionist/patients.html", context)
+
+
+# =============================================================================
+# Phase 9 Notifications Views
+# =============================================================================
+
+@login_required
+def notifications_list_view(request):
+    """Activity alerts and in-app notifications feed with filtering, pagination, and staging notice."""
+    from shared.services.notification_service import NotificationService
+
+    filter_type = request.GET.get("filter", "all").strip().lower()
+    unread_only = (filter_type == "unread")
+    event_type = request.GET.get("event_type", "").strip() or None
+    try:
+        page = max(1, int(request.GET.get("page", 1)))
+    except (ValueError, TypeError):
+        page = 1
+
+    res = NotificationService.list_notifications(
+        user_id=request.user.id,
+        unread_only=unread_only,
+        event_type=event_type,
+        page=page,
+        page_size=15
+    )
+    unread_count = NotificationService.get_unread_count(user_id=request.user.id)
+
+    context = {
+        "notifications": res["items"],
+        "total": res["total"],
+        "page": res["page"],
+        "page_size": res["page_size"],
+        "total_pages": res["total_pages"],
+        "unread_count": unread_count,
+        "selected_filter": filter_type,
+        "selected_event_type": event_type or "",
+        "table_ready": res.get("table_ready", True),
+    }
+    return render(request, "notifications.html", context)
+
+
+@login_required
+def notification_mark_read_view(request, notification_id: int):
+    """Marks single notification as read for the authenticated recipient."""
+    from shared.services.notification_service import NotificationService
+    if request.method in ["POST", "PATCH"]:
+        NotificationService.mark_as_read(notification_id=notification_id, user_id=request.user.id)
+    return redirect("/notifications/")
+
+
+@login_required
+def notifications_read_all_view(request):
+    """Marks all unread notifications as read for the authenticated recipient."""
+    from shared.services.notification_service import NotificationService
+    if request.method in ["POST", "PATCH"]:
+        count = NotificationService.mark_all_as_read(user_id=request.user.id)
+        if count > 0:
+            messages.success(request, f"Marked {count} notifications as read.")
+        else:
+            messages.info(request, "No unread notifications to mark.")
+    return redirect("/notifications/")
+
+
+# =============================================================================
+# Phase 10 Reports & Analytics Views
+# =============================================================================
+
+@login_required
+@role_required(RoleEnum.ADMIN.value)
+def admin_reports_view(request):
+    """Executive operational performance dashboard, trends, and breakdown analytics."""
+    from shared.services.report_service import ReportService
+    from datetime import datetime
+
+    df_str = request.GET.get("date_from", "").strip()
+    dt_str = request.GET.get("date_to", "").strip()
+    dept_str = request.GET.get("department_id", "").strip()
+
+    df = datetime.strptime(df_str, "%Y-%m-%d").date() if df_str else None
+    dt = datetime.strptime(dt_str, "%Y-%m-%d").date() if dt_str else None
+    dept_id = int(dept_str) if dept_str.isdigit() else None
+
+    kpis = ReportService.get_operational_kpis(date_from=df, date_to=dt, department_id=dept_id)
+    daily_trend = ReportService.get_daily_trend(days=14, department_id=dept_id)
+    department_perf = ReportService.get_department_performance(date_from=df, date_to=dt)
+    doctor_workload = ReportService.get_doctor_workload(date_from=df, date_to=dt, department_id=dept_id, limit=10)
+    departments = DepartmentService.list_departments()
+
+    max_trend_count = max([item["count"] for item in daily_trend] + [1])
+
+    get_params = request.GET.copy()
+    base_query_string = get_params.urlencode()
+
+    context = {
+        "kpis": kpis,
+        "daily_trend": daily_trend,
+        "max_trend_count": max_trend_count,
+        "department_perf": department_perf,
+        "doctor_workload": doctor_workload,
+        "departments": departments,
+        "date_from": df_str,
+        "date_to": dt_str,
+        "selected_department_id": dept_str,
+        "base_query_string": base_query_string,
+    }
+    return render(request, "admin/reports.html", context)
+
+
+@login_required
+@role_required(RoleEnum.ADMIN.value)
+def admin_report_export_csv_view(request):
+    """Exports appointment records to CSV."""
+    from shared.services.report_service import ReportService
+    from django.http import HttpResponse
+    from datetime import datetime, date
+
+    df_str = request.GET.get("date_from", "").strip()
+    dt_str = request.GET.get("date_to", "").strip()
+    dept_str = request.GET.get("department_id", "").strip()
+
+    df = datetime.strptime(df_str, "%Y-%m-%d").date() if df_str else None
+    dt = datetime.strptime(dt_str, "%Y-%m-%d").date() if dt_str else None
+    dept_id = int(dept_str) if dept_str.isdigit() else None
+
+    csv_data = ReportService.export_appointments_csv(date_from=df, date_to=dt, department_id=dept_id)
+    response = HttpResponse(csv_data, content_type="text/csv")
+    response["Content-Disposition"] = f'attachment; filename="mediconnect_appointments_{date.today().isoformat()}.csv"'
+    return response
+
+
+@login_required
+@role_required(RoleEnum.ADMIN.value)
+def admin_report_export_pdf_view(request):
+    """Exports executive report to PDF."""
+    from shared.services.report_service import ReportService
+    from django.http import HttpResponse
+    from datetime import datetime, date
+
+    df_str = request.GET.get("date_from", "").strip()
+    dt_str = request.GET.get("date_to", "").strip()
+    dept_str = request.GET.get("department_id", "").strip()
+
+    df = datetime.strptime(df_str, "%Y-%m-%d").date() if df_str else None
+    dt = datetime.strptime(dt_str, "%Y-%m-%d").date() if dt_str else None
+    dept_id = int(dept_str) if dept_str.isdigit() else None
+
+    pdf_bytes = ReportService.export_report_pdf(date_from=df, date_to=dt, department_id=dept_id)
+    response = HttpResponse(pdf_bytes, content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="mediconnect_report_{date.today().isoformat()}.pdf"'
+    return response
+
