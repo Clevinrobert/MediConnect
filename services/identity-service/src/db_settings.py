@@ -27,6 +27,9 @@ INSTALLED_APPS = [
 
 AUTH_USER_MODEL = "src.User"
 
+# Cryptographic Password Hasher Policy (Unified 720,000 iterations matching original monolith)
+PASSWORD_HASH_ITERATIONS = int(os.getenv("PASSWORD_HASH_ITERATIONS", "720000"))
+
 # Database Configuration
 USE_SQLITE_FALLBACK = os.getenv("USE_SQLITE_FALLBACK", "False").strip().lower() in ("true", "1", "yes")
 

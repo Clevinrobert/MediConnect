@@ -27,20 +27,29 @@ class SecurityService:
     # Password Hashing & Verification (PBKDF2-SHA256)
     # -------------------------------------------------------------------------
     @staticmethod
-    def hash_password(plain_password: str) -> str:
+    def hash_password(plain_password: str, iterations: Optional[int] = None) -> str:
         """
         Hashes password using Django-compatible PBKDF2-SHA256.
         Produces format: pbkdf2_sha256$<iterations>$<salt>$<hash_b64>
+        Enforces a unified production iteration policy whether Django is bootstrapped or fallback runs.
         """
+        from .config import settings
+        target_iterations = iterations or settings.PASSWORD_HASH_ITERATIONS
+
         if HAS_DJANGO_HASHERS:
-            return make_password(plain_password)
+            try:
+                from django.contrib.auth.hashers import get_hasher
+                hasher = get_hasher("pbkdf2_sha256")
+                salt = hasher.salt()
+                return hasher.encode(plain_password, salt, iterations=target_iterations)
+            except Exception:
+                pass
 
         # Fallback pure-Python PBKDF2-SHA256 matching Django's exact specification
         salt = secrets.token_hex(8)
-        iterations = 720000
-        dk = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt.encode("utf-8"), iterations)
+        dk = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt.encode("utf-8"), target_iterations)
         hash_b64 = base64.b64encode(dk).decode("ascii")
-        return f"pbkdf2_sha256${iterations}${salt}${hash_b64}"
+        return f"pbkdf2_sha256${target_iterations}${salt}${hash_b64}"
 
     @staticmethod
     def verify_password(plain_password: str, hashed_password: str) -> bool:

@@ -32,6 +32,7 @@ class Settings(BaseSettings):
         "django-insecure-mediconnect-foundation-key-change-in-production-2026"
     )
     TOKEN_EXPIRATION_SECONDS: int = int(os.getenv("TOKEN_EXPIRATION_SECONDS", "86400"))
+    PASSWORD_HASH_ITERATIONS: int = int(os.getenv("PASSWORD_HASH_ITERATIONS", "720000"))
 
     # Database Configuration (MySQL 8.4)
     DB_HOST: str = os.getenv("DB_HOST", "mysql-service")
