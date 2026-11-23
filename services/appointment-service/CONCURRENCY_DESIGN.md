@@ -15,28 +15,32 @@ Therefore, slot exclusivity and race condition prevention **must be enforced at 
 
 To achieve complete zero-loss serialization without dirty reads or phantom bookings:
 
-1. **Transaction Encapsulation:** Every booking, rescheduling, and status modification executes within an explicit database transaction context (`db.begin()` or atomic session block).
-2. **Resource Row Lock:**
-   - Before evaluating appointment slot availability, the service acquires an exclusive row lock on the target doctor's recurring schedule record using SQLAlchemy's `with_for_update()`:
+1. **Transaction Encapsulation:** Every booking, rescheduling, and status modification executes within an explicit database transaction context (`with db.begin_nested() if db.in_transaction() else db.begin():`).
+2. **Resource Row Lock Target (DoctorProfile):**
+   - In alignment with the original monolith (`MediConnect-main/backend/shared/services/appointment_service.py:66`), the service acquires an exclusive row lock on the attending doctor's `DoctorProfile` row using SQLAlchemy's `with_for_update()`:
      ```python
-     # Acquire row-level exclusive lock on the doctor's schedule row
-     sched_query = select(DoctorSchedule).where(
-         DoctorSchedule.doctor_id == doctor_id,
-         DoctorSchedule.day_of_week == weekday,
-         DoctorSchedule.is_active == True
-     ).with_for_update()
+     # Acquire row-level exclusive lock on the doctor's profile row
+     doctor = db.execute(
+         select(DoctorProfile)
+         .where(DoctorProfile.id == doctor_id, DoctorProfile.is_active == True)
+         .with_for_update()
+     ).scalar_one_or_none()
      ```
-   - If SQLite fallback is active (which ignores `with_for_update()`), transactional table serialization and in-memory test barriers ensure integrity.
+   - **Architectural Note (Cross-Service Coupling):** `DoctorProfile` is an entity owned by Patient & Provider Service (`doctor_profiles`). In the current transitional shared-database architecture, locking this row guarantees mutual exclusion across all appointments for that doctor. In Phase 7 (final microservice decoupling), distributed locking (e.g. Redis Redlock) or internal slot locking on `doctor_schedules` will replace this.
 3. **Availability & Overlap Verification:**
    Inside the lock boundary, the service queries all active appointments for that doctor on that date:
    ```python
-   # Exclude CANCELLED appointments
-   active_query = select(Appointment).where(
-       Appointment.doctor_id == doctor_id,
-       Appointment.appointment_date == appt_date,
-       Appointment.status != "CANCELLED",
-       Appointment.start_time < new_end_time,
-       Appointment.end_time > new_start_time
+   # Exclude CANCELLED appointments, lock existing active booking if found
+   conflict_stmt = (
+       select(Appointment)
+       .where(
+           Appointment.doctor_id == doctor_id,
+           Appointment.appointment_date == appointment_date,
+           Appointment.status != "CANCELLED",
+           Appointment.start_time < end_time,
+           Appointment.end_time > start_time
+       )
+       .with_for_update()
    )
    ```
 4. **Immediate Conflict Rejection:**
@@ -50,46 +54,46 @@ To achieve complete zero-loss serialization without dirty reads or phantom booki
 
 Rescheduling an appointment between different doctors (or across time slots) requires locking multiple resources:
 - The existing appointment row
-- The original doctor's schedule
-- The destination doctor's schedule
+- The original doctor's profile
+- The destination doctor's profile
 
 ### Deadlock Elimination via Ascending Lock Ordering
 If Patient A reschedules from Doctor 1 to Doctor 2, while Patient B simultaneously reschedules from Doctor 2 to Doctor 1, an un-ordered locking strategy would cause an InnoDB cyclic deadlock (AB-BA lock inversion).
 
 **MediConnect Ascending Ordering Invariant:**
 ```python
-# Sort doctor IDs deterministically to prevent cyclic lock inversions
-doc_ids = sorted([existing_appt.doctor_id, target_doctor_id])
+# Sort doctor IDs deterministically in ascending numerical order
+doc_ids_to_lock = sorted(list(set([old_doc_id, target_doc_id])))
 
-for d_id in doc_ids:
+for doc_id in doc_ids_to_lock:
     db.execute(
-        select(DoctorSchedule).where(
-            DoctorSchedule.doctor_id == d_id,
-            DoctorSchedule.day_of_week == target_weekday,
-            DoctorSchedule.is_active == True
-        ).with_for_update()
+        select(DoctorProfile)
+        .where(DoctorProfile.id == doc_id, DoctorProfile.is_active == True)
+        .with_for_update()
     )
 ```
-Because both concurrent transactions acquire locks in strictly identical numerical order (`Doctor 1` then `Doctor 2`), deadlock cycles are mathematically impossible.
+Because both concurrent transactions acquire locks in strictly identical numerical order (`Doctor 1` then `Doctor 2`), cyclic deadlocks between doctors are mathematically eliminated.
 
 ---
 
 ## 4. Deadlock Retry Decorator (`@retry_on_deadlock`)
 
-Even with deterministic lock ordering, complex database workloads under high concurrency can experience transient lock waits or serialization anomalies.
+Even with deterministic lock ordering, high concurrency can experience transient lock waits or serialization anomalies.
 
-The Appointment Service equips all transactional mutation entry points with an automated retry decorator:
+The Appointment Service equips all transactional mutation entry points with an automated retry decorator (`src/services/concurrency.py`):
 - Catches `OperationalError` / `DBAPIError` with MySQL error codes `1213` (ER_LOCK_DEADLOCK) and `1205` (ER_LOCK_WAIT_TIMEOUT).
-- Automatically rolls back the poisoned session.
-- Retries with exponential backoff and randomized jitter:
-  $$T_{\text{wait}} = \text{base\_delay} \times 2^{\text{attempt}} + \text{random\_jitter}$$
-- Defaults to 3 retry attempts before returning a clean 503 / 409 response to the client.
+- **Session Reset:** Before retrying, the decorator explicitly calls `session.rollback()` and `session.expire_all()`, ensuring the session transaction is reset to prevent `PendingRollbackError`.
+- **Randomized Jitter:** Retries with exponential backoff and randomized jitter to prevent competing workers from synchronized retry collisions:
+  $$T_{\text{wait}} = \text{base\_delay} \times 2^{\text{attempt}-1} + \text{random\_jitter}$$
+- Defaults to 3 retry attempts before raising the original exception.
 
 ---
 
-## 5. Automated Multi-Threaded Verification
+## 5. Automated Concurrency Test Coverage
 
-The concurrency design has been validated against real multi-threaded race conditions in `tests/test_concurrency_race.py`:
-- **Simultaneous Double Booking Race:** 2 parallel threads simultaneously attempting to book the exact same slot; exactly 1 succeeds with 201 Created, while the competing thread receives 409 Conflict.
-- **Concurrent Rescheduling Race:** 2 parallel threads attempting to reschedule different appointments into the same destination slot; exactly 1 succeeds, other receives 409 Conflict.
-- **Zero Dirty Rows on Rollback:** Forced error during booking verifies that uncommitted data is completely rolled back with 0 residual records.
+Concurrency verification is structured across two dedicated test modules:
+1. `tests/test_concurrency_race.py`:
+   - Category A Unit Tests: Verifies transaction rollback, deadlock retry with session rollback, lock timeout recovery, non-retryable exception propagation, and duplicate record prevention.
+   - Category B SQLite API Tests: Verifies same-slot collision rejection (201 -> 409), overlapping interval collision rejection (201 -> 409), receptionist vs patient booking collision, and reschedule destination collision.
+2. `tests/test_mysql_concurrency.py`:
+   - Categories C & D: Multi-threaded MySQL 8.4 tests using independent DB sessions and connections without client-side locks, verifying true InnoDB row-locking contention against an isolated MySQL instance.
