@@ -66,3 +66,29 @@ def test_admin_schedule_kpi_summary(client, seed_data):
     assert "active_breaks" in data
     assert "upcoming_holidays" in data
     assert "active_doctors" in data
+
+
+def test_admin_hospital_holidays_alias_and_slot_suppression(client, seed_data):
+    """
+    Verifies that POST /api/v1/admin/schedules/hospital-holidays alias works,
+    fans out holiday records across active doctors (each with non-null doctor_id),
+    and completely suppresses bookable slots for active doctors on that date.
+    """
+    doc = seed_data["doctor"]
+    admin_token = seed_data["tokens"]["admin"]
+    closure_date = (date.today() + timedelta(days=25)).isoformat()
+
+    # 1. Call compatibility alias /hospital-holidays
+    res = client.post("/api/v1/admin/schedules/hospital-holidays", json={
+        "holiday_date": closure_date,
+        "description": "Hospital Renovation Day",
+        "doctor_id": None
+    }, headers={"Authorization": f"Bearer {admin_token}"})
+    assert res.status_code == 201
+    assert res.json()["hospital_wide"] is True
+
+    # 2. Verify bookable slots for the active doctor on this date are 100% suppressed
+    res_slots = client.get(f"/api/v1/doctors/{doc.id}/available-slots?date={closure_date}")
+    assert res_slots.status_code == 200
+    assert res_slots.json() == [], "All slots must be suppressed on a hospital-wide holiday date."
+

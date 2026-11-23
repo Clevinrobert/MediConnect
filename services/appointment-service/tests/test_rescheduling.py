@@ -122,3 +122,34 @@ def test_reschedule_cancelled_appointment_rejected(client, seed_data):
     }, headers=headers)
     assert res_resched.status_code == 400
     assert "already cancelled" in res_resched.json()["detail"].lower()
+
+
+def test_reschedule_via_post_alias(client, seed_data):
+    """Verifies that rescheduling works via POST alias as well as PUT."""
+    doc = seed_data["doctor"]
+    t_date = seed_data["tomorrow"]
+    p1_token = seed_data["tokens"]["patient1"]
+    headers = {"Authorization": f"Bearer {p1_token}"}
+
+    # 1. Book appointment
+    res_book = client.post("/api/v1/appointments", json={
+        "doctor_id": doc.id,
+        "appointment_date": t_date.isoformat(),
+        "start_time": "16:00",
+        "end_time": "16:30",
+        "appointment_type": "IN_PERSON",
+        "reason_for_visit": "POST reschedule test"
+    }, headers=headers)
+    assert res_book.status_code == 201
+    apt_id = res_book.json()["id"]
+
+    # 2. Reschedule using POST method (matching API_MAPPING.md)
+    res_resched = client.post(f"/api/v1/appointments/{apt_id}/reschedule", json={
+        "new_date": t_date.isoformat(),
+        "new_start_time": "16:30",
+        "new_end_time": "17:00"
+    }, headers=headers)
+    assert res_resched.status_code == 200
+    assert res_resched.json()["start_time"] == "16:30"
+    assert res_resched.json()["end_time"] == "17:00"
+

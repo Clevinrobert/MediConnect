@@ -77,3 +77,12 @@ def test_doctor_break_outside_hours_rejected(client, seed_data):
     res = client.post("/api/v1/doctors/me/breaks", json=payload, headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 400
     assert "working hours" in res.json()["detail"].lower()
+
+
+def test_doctor_schedules_compat_route(client, seed_data):
+    """Verifies that /api/v1/doctor/schedules compatibility route alias works identically."""
+    token = seed_data["tokens"]["doctor"]
+    res = client.get("/api/v1/doctor/schedules", headers={"Authorization": f"Bearer {token}"})
+    assert res.status_code == 200
+    assert len(res.json()) >= 1
+

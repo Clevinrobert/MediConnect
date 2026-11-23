@@ -1,0 +1,27 @@
+services:
+  test-mysql:
+    image: mysql:8.4
+    container_name: mediconnect-appointment-test-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: RootTestPassword2026!
+      MYSQL_DATABASE: mediconnect_appointment_test
+      MYSQL_USER: mediconnect_test_user
+      MYSQL_PASSWORD: TestAppointmentPassword2026!
+    ports:
+      - "3307:3306"
+    volumes:
+      - appointment_test_mysql_data:/var/lib/mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=caching_sha2_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "mediconnect_test_user", "-pTestAppointmentPassword2026!"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  appointment_test_mysql_data:
