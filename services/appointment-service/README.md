@@ -74,22 +74,25 @@ services/appointment-service/
 
 ## 3. Configuration & Environment Variables
 
-| Variable | Default Value | Description |
-|---|---|---|
-| `SERVICE_PORT` | `8003` | Port the FastAPI service listens on |
-| `SERVICE_HOST` | `0.0.0.0` | Host bind address |
-| `MYSQL_HOST` | `127.0.0.1` | MySQL server host |
-| `MYSQL_PORT` | `3306` | MySQL port |
-| `MYSQL_USER` | `mediconnect_appointment_user` | Dedicated service DB user |
-| `MYSQL_PASSWORD` | `""` | Database password |
-| `MYSQL_DATABASE` | `mediconnect` | MediConnect database name |
-| `USE_SQLITE_FALLBACK`| `False` | Enables isolated in-memory SQLite (used during automated tests) |
-| `DJANGO_SECRET_KEY` | `""` | Shared HMAC secret key for Identity Service JWT validation |
-| `CORS_ORIGINS` | `["http://localhost:3000"]`| Allowed CORS frontend origins |
+The service supports both `DB_*` (canonical) and `MYSQL_*` (backward compatibility) environment variable naming conventions:
+
+| Canonical Variable | Compatibility Alias | Default Value | Description |
+|---|---|---|---|
+| `SERVICE_PORT` | — | `8003` | Port the FastAPI service listens on |
+| `SERVICE_HOST` | — | `0.0.0.0` | Host bind address |
+| `DB_HOST` | `MYSQL_HOST` | `mysql-service` | MySQL server host |
+| `DB_PORT` | `MYSQL_PORT` | `3306` | MySQL port |
+| `DB_USER` | `MYSQL_USER` | `mediconnect_appointment_user` | Dedicated service DB user |
+| `DB_PASSWORD` | `MYSQL_PASSWORD` | `SecureAppointmentMicroservicePassword2026!` | Database password |
+| `DB_NAME` | `MYSQL_DATABASE` | `mediconnect` | MediConnect database name |
+| `DB_SSL_CA` | — | `None` | Path to SSL CA certificate (optional) |
+| `USE_SQLITE_FALLBACK`| — | `False` | Enables isolated SQLite (used during local automated tests) |
+| `DJANGO_SECRET_KEY` | — | `django-insecure-...` | Shared HMAC secret key for Identity Service JWT validation |
+| `CORS_ORIGINS` | — | `http://localhost:8000,...` | Allowed CORS frontend origins |
 
 ---
 
-## 4. Local Development
+## 4. Local Development & Testing
 
 ### 4.1 Running with Python Virtualenv
 
@@ -110,8 +113,15 @@ uvicorn src.main:app --host 0.0.0.0 --port 8003 --reload
 ### 4.2 Running Automated Tests
 
 ```bash
-# Run isolated test suite
+# Run unit & SQLite integration test suite (Categories A & B)
 python -m pytest tests/ -v
+
+# Run isolated MySQL 8.4 integration test suite (Categories C & D)
+# Start isolated MySQL test container on port 3307:
+docker compose -f docker-compose.test.yml up -d
+
+# Execute live MySQL tests:
+python -m pytest tests/test_mysql_concurrency.py -v
 ```
 
 ---
@@ -130,10 +140,11 @@ docker build -t mediconnect-appointment-service:latest -f Dockerfile .
 docker run -d \
   --name mediconnect-appointment-service \
   -p 8003:8003 \
-  -e MYSQL_HOST=host.docker.internal \
-  -e MYSQL_USER=mediconnect_appointment_user \
-  -e MYSQL_PASSWORD=SecureAppointmentPassword2026! \
-  -e MYSQL_DATABASE=mediconnect \
+  -e DB_HOST=host.docker.internal \
+  -e DB_PORT=3306 \
+  -e DB_USER=mediconnect_appointment_user \
+  -e DB_PASSWORD=SecureAppointmentMicroservicePassword2026! \
+  -e DB_NAME=mediconnect \
   -e DJANGO_SECRET_KEY=shared-production-secret \
   mediconnect-appointment-service:latest
 ```
@@ -145,3 +156,4 @@ docker run -d \
 - **Liveness Probe:** `GET /health` -> `{"status": "healthy", "service": "appointment-service"}`
 - **Readiness Probe:** `GET /ready` -> `{"status": "ready", "database": "connected"}`
 - **Interactive Documentation:** `GET /docs` (Swagger UI) or `GET /redoc`
+

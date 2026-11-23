@@ -70,3 +70,4 @@ def test_doctor_cannot_book_appointments(client, seed_data):
     }
     res = client.post("/api/v1/appointments", json=payload, headers={"Authorization": f"Bearer {doc_token}"})
     assert res.status_code == 403
+

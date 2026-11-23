@@ -79,3 +79,4 @@ def test_cancel_already_cancelled_rejected(client, seed_data):
     res_cancel2 = client.post(f"/api/v1/appointments/{apt_id}/cancel", json={"reason": "Second cancel"}, headers=headers)
     assert res_cancel2.status_code == 400
     assert "already cancelled" in res_cancel2.json()["detail"].lower()
+

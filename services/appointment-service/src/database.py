@@ -72,3 +72,4 @@ def check_db_connection() -> Tuple[bool, str, Dict[str, Any]]:
             "port": settings.DB_PORT,
             "database": settings.DB_NAME,
         }
+

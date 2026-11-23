@@ -751,3 +751,4 @@ class ScheduleService:
             "active_unavailabilities": active_unavailabilities,
             "active_doctors": active_doctors,
         }
+

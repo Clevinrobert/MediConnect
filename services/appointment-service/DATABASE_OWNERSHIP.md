@@ -10,7 +10,7 @@ The **Appointment Service** (Port 8003) is the authoritative, single system of r
 |---|---|---|
 | `doctor_schedules` | Doctor weekly shift schedules per day of week (0=Mon .. 6=Sun) with start/end times and slot durations | Internal / Operational |
 | `doctor_breaks` | Intraday intermission/break intervals tied to specific doctor shift schedules | Internal / Operational |
-| `doctor_holidays` | Full-day leaves and closures (doctor-specific or hospital-wide where `doctor_id IS NULL`) | Internal / Operational |
+| `doctor_holidays` | Full-day leaves and closures (doctor-specific or fanned out across active doctors for hospital-wide closures) | Internal / Operational |
 | `doctor_unavailable_periods` | Partial-day temporary unavailability intervals with reason categories | Internal / Operational |
 | `appointments` | Booked, rescheduled, cancelled, confirmed, or completed patient-doctor consultations | Sensitive / Clinical-Admin |
 
@@ -53,7 +53,7 @@ erDiagram
 
     doctor_holidays {
         BIGINT id PK
-        BIGINT doctor_id FK "NULL for hospital-wide"
+        BIGINT doctor_id FK "NOT NULL - fanned out to each active doctor"
         DATE holiday_date
         VARCHAR_255 description
         DATETIME created_at
@@ -91,12 +91,28 @@ erDiagram
 
 ---
 
-## 3. Boundary Crossings & Read-Only External Tables
+## 3. Hospital-Wide Holiday Semantics & Known Limitation
+
+### Schema Reality
+In the authoritative database schema, `doctor_holidays.doctor_id` is defined as `NOT NULL` with a composite unique constraint `UNIQUE KEY uniq_doctor_holiday (doctor_id, holiday_date)`. A `NULL` doctor ID cannot be stored.
+
+### Implementation Behavior
+When an administrator declares a hospital-wide holiday (`doctor_id=None`):
+1. `ScheduleService.create_hospital_holiday` queries all currently active doctors (`DoctorProfile.is_active == True`).
+2. It creates an individual `DoctorHoliday` record for each active doctor for that date, ensuring the `NOT NULL` constraint is satisfied.
+3. Bookable slot generation on that date evaluates `DoctorHoliday.doctor_id == doctor_id`, which suppresses all slots for those doctors.
+
+### Known Limitation (FINDING-L1)
+Doctors created or activated *after* a hospital-wide holiday has been declared do not retroactively inherit the holiday record. In Phase 7 (final microservice decoupling), a dedicated `hospital_closures` table or nullable `doctor_id` column will be introduced.
+
+---
+
+## 4. Boundary Crossings & Read-Only External Tables
 
 The Appointment Service interacts with external microservice domains strictly in read-only mode:
 
 1. **Patient & Provider Service Boundaries:**
-   - `doctor_profiles`: Read-only. Used to verify doctor existence, active status, consultation fees, and associated department.
+   - `doctor_profiles`: Read-only. Used to verify doctor existence, active status, consultation fees, and associated department. Row locks are acquired on this entity for mutual exclusion during booking.
    - `patient_profiles`: Read-only. Used to verify patient identity and link appointments.
    - `departments`: Read-only. Used during slot generation and booking to verify `department.is_active == True`. If the department is inactive, doctor slot availability is completely suppressed.
    - `specialities` & `doctor_specialities`: Read-only. Referenced during provider lookup.
@@ -110,7 +126,7 @@ The Appointment Service interacts with external microservice domains strictly in
 
 ---
 
-## 4. Database User & Principle of Least Privilege
+## 5. Database User & Principle of Least Privilege
 
 In production deployments, the Appointment Service connects to MySQL using a dedicated service user account `mediconnect_appointment_user`.
 
@@ -147,7 +163,7 @@ FLUSH PRIVILEGES;
 
 ---
 
-## 5. Zero Migration & Schema Preservation Policy
+## 6. Zero Migration & Schema Preservation Policy
 
 - **No Schema Changes:** The service operates directly on the existing MySQL schema.
 - **No Migration Execution:** Liquibase, Alembic, or Django migrations must never be executed against the live database from this microservice.

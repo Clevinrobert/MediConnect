@@ -193,3 +193,4 @@ class SlotService:
                 current_start_dt += slot_duration
 
         return available_slots
+

@@ -85,3 +85,4 @@ def require_role(allowed_roles: List[str]) -> Callable:
             )
         return current_user
     return role_checker
+

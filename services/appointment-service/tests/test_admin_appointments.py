@@ -109,3 +109,4 @@ def test_admin_appointment_kpi_summary(client, seed_data):
     assert "department_breakdown" in data
     assert "doctor_distribution" in data
     assert isinstance(data["department_breakdown"], list)
+

@@ -30,3 +30,4 @@ def test_ready_readiness_probe(client):
     data = res.json()
     assert data["status"] == "ready"
     assert data["database"]["connected"] is True
+

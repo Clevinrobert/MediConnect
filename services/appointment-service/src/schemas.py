@@ -403,3 +403,4 @@ class AdminAppointmentKPISchema(BaseModel):
     cancellation_rate_percentage: float
     department_breakdown: List[DepartmentCountSchema]
     doctor_distribution: List[DoctorDistributionSchema]
+

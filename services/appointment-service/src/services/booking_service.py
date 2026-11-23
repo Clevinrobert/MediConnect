@@ -816,3 +816,4 @@ class BookingService:
 class PermissionDeniedError(Exception):
     """Raised when an unauthorized user attempts to access or modify an appointment."""
     pass
+

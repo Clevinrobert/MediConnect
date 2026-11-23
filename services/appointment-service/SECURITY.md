@@ -58,3 +58,4 @@ MediConnect enforces strict data minimization between administrative staff and m
 3. **Restricted Status State Transitions:**
    - Administrative staff may transition appointments only to operational states: `CONFIRMED`, `NO_SHOW`, or `CANCELLED`.
    - Attempts by administrative staff to transition appointments to `IN_PROGRESS` or `COMPLETED` are rejected with HTTP 400 Bad Request, reserving medical consultation lifecycles exclusively for clinical staff.
+

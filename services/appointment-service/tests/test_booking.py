@@ -205,3 +205,4 @@ def test_booking_invalid_time_order_rejected(client, seed_data):
     res = client.post("/api/v1/appointments", json=payload, headers={"Authorization": f"Bearer {p1_token}"})
     assert res.status_code == 400
     assert "precede" in res.json()["detail"].lower()
+
