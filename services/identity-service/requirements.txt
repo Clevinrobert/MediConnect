@@ -1,0 +1,23 @@
+# Identity Service Dependencies
+# Minimal, isolated dependencies for user authentication, PBKDF2 hashing, and REST API
+
+fastapi>=0.110.0
+uvicorn[standard]>=0.28.0
+pydantic>=2.6.0
+pydantic-settings>=2.2.0
+email-validator>=2.0.0
+
+# Database & MySQL Drivers
+pymysql>=1.1.0
+cryptography>=42.0.0
+
+# Django runtime for ORM schema ownership & native PBKDF2 hashers
+django>=5.0,<6.2
+
+# Environment
+python-dotenv>=1.0.0
+
+# Testing
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+httpx>=0.27.0
