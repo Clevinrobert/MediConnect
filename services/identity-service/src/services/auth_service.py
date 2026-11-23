@@ -28,3 +28,4 @@ class AuthService:
     @staticmethod
     def decode_and_validate_token(token: str, secret_key: Optional[str] = None) -> Tuple[bool, Optional[Dict[str, Any]], Optional[str]]:
         return SecurityService.decode_and_validate_token(token, secret_key)
+

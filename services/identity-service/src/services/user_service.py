@@ -270,3 +270,4 @@ class UserService:
             is_active=True,
             is_verified=False
         )
+

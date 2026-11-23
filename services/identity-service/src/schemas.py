@@ -88,3 +88,4 @@ class AdminUserUpdateRequest(BaseModel):
 
 class StatusToggleRequest(BaseModel):
     is_active: bool
+

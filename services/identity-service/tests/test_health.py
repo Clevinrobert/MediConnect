@@ -23,3 +23,4 @@ def test_readiness_probe_with_sqlite_fallback(client):
     assert data["status"] == "ready"
     assert data["database"]["connected"] is True
     assert data["database"]["engine"] == "SQLite"
+

@@ -168,3 +168,4 @@ class SecurityService:
         if not any(c.isdigit() for c in password):
             return False, "Password must contain at least one digit."
         return True, "Password meets complexity requirements."
+

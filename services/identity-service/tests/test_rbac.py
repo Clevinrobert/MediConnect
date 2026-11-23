@@ -59,3 +59,4 @@ def test_api_rbac_allowed_for_admin(client, admin_user):
     response = client.get("/api/v1/admin/users", headers=admin_user["headers"])
     assert response.status_code == 200
     assert isinstance(response.json(), list)
+

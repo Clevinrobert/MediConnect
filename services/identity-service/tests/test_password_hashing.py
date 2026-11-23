@@ -40,3 +40,4 @@ def test_malformed_and_empty_hashes():
     assert SecurityService.verify_password("Password", "invalid_hash_string") is False
     assert SecurityService.verify_password("Password", "pbkdf2_sha256$notanumber$salt$hash") is False
     assert SecurityService.verify_password("Password", "md5$123$salt$hash") is False
+

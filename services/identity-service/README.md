@@ -61,17 +61,18 @@ services/identity-service/
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
-| `SERVICE_HOST` | String | `0.0.0.0` | Bind IP for the FastAPI server |
+| `SERVICE_HOST` | String | `0.0.0.0` | Bind IP for the FastAPI server inside container |
 | `SERVICE_PORT` | Integer | `8001` | Listening port for Identity Service |
-| `DEBUG` | Boolean | `False` | Enables Swagger UI (`/docs`) and verbose logging |
-| `DJANGO_SECRET_KEY` | String | (Production default) | Symmetric key used for HMAC-SHA256 token signing and verification |
-| `TOKEN_EXPIRATION_SECONDS` | Integer | `86400` (24h) | Token lifespan in seconds |
-| `DB_HOST` | String | `127.0.0.1` | MySQL 8.4 database host |
+| `DEBUG` | Boolean | `False` | Enables Swagger UI (`/docs`) and debug logging (strictly `False` in prod) |
+| `DJANGO_SECRET_KEY` | String | *(Required from Secret)* | Symmetric key for HMAC-SHA256 token signing/verification |
+| `TOKEN_EXPIRATION_SECONDS` | Integer | `86400` (24h) | Token validity lifespan in seconds |
+| `DB_HOST` | String | `mysql-service` | MySQL host / Kubernetes Service DNS (never `127.0.0.1` in containers) |
 | `DB_PORT` | Integer | `3306` | MySQL port |
 | `DB_NAME` | String | `mediconnect` | MySQL database name |
-| `DB_USER` | String | `root` | MySQL user with read/write access to identity tables |
-| `DB_PASSWORD` | String | `""` | MySQL user password |
-| `USE_SQLITE_FALLBACK` | Boolean | `False` | Set `True` for isolated testing without live MySQL |
+| `DB_USER` | String | `mediconnect_identity_user` | Dedicated least-privilege DB user (never `root`) |
+| `DB_PASSWORD` | String | *(Required from Secret)* | Database password injected via Kubernetes Secret / Azure Key Vault |
+| `DB_SSL_CA` | String | `None` | Path to TLS/SSL CA certificate for encrypted DB transit |
+| `USE_SQLITE_FALLBACK` | Boolean | `False` | Set `True` ONLY for isolated unit/integration tests without MySQL |
 | `CORS_ORIGINS` | String | `http://localhost:8000,...` | Comma-delimited list of allowed CORS origins |
 
 ---
@@ -191,20 +192,48 @@ Access Swagger UI at [http://127.0.0.1:8001/docs](http://127.0.0.1:8001/docs).
 
 ---
 
-## 7. Running in Docker
+## 7. Running in Docker & Container Security
+
+### 7.1 Container Security Posture
+- **Non-Root Execution**: Runs under unprivileged user `appuser` (UID 10001, GID 10001).
+- **Zero Secrets in Image**: Build context excludes `.env`, secrets, tests, and caches via `.dockerignore`.
+- **Database Networking**: Inside a container, `127.0.0.1` refers to the container's own isolated loopback interface, NOT the host machine or MySQL container. In container environments:
+  - In Kubernetes (AKS): Use the CoreDNS service name `mysql-service.mediconnect.svc.cluster.local`.
+  - In Docker Compose: Use the service name `mysql` on a shared bridge network.
+  - In local Docker Desktop: Use `host.docker.internal` if MySQL is running on the host OS.
+- **Least-Privilege Database User**: Never configure `root` or empty passwords. The service connects via `mediconnect_identity_user` with permissions restricted exclusively to:
+  ```sql
+  GRANT SELECT, INSERT, UPDATE, DELETE ON mediconnect.users TO 'mediconnect_identity_user'@'%';
+  GRANT SELECT, INSERT, UPDATE, DELETE ON mediconnect.roles TO 'mediconnect_identity_user'@'%';
+  GRANT SELECT, INSERT, UPDATE, DELETE ON mediconnect.user_roles TO 'mediconnect_identity_user'@'%';
+  ```
+
+### 7.2 Docker Build & Run (Production-Oriented)
 
 ```bash
-# Build Docker image
+# 1. Build minimal, non-root production image
 docker build -t mediconnect/identity-service:1.0.0 services/identity-service
 
-# Run container
+# 2. Run container with environment file or secret manager injection
+# Note: Ensure network allows DNS resolution of the database host
 docker run -d \
   --name identity-service \
+  --network mediconnect-network \
   -p 8001:8001 \
-  -e DJANGO_SECRET_KEY="production-secret-key" \
-  -e DB_HOST="mysql-server" \
-  -e DB_NAME="mediconnect" \
-  -e DB_USER="mediconnect_user" \
-  -e DB_PASSWORD="db_password" \
+  --env-file /etc/mediconnect/identity.env \
+  --read-only \
+  --tmpfs /tmp:rw,noexec,nosuid,size=64m \
   mediconnect/identity-service:1.0.0
 ```
+
+Where `/etc/mediconnect/identity.env` contains:
+```ini
+DJANGO_SECRET_KEY=secure-random-256-bit-key-from-vault
+DB_HOST=mysql-service
+DB_PORT=3306
+DB_NAME=mediconnect
+DB_USER=mediconnect_identity_user
+DB_PASSWORD=vault-managed-db-password
+DEBUG=False
+```
+

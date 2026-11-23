@@ -5,6 +5,7 @@ Environment variable parsing and validation via Pydantic Settings.
 
 import os
 from pathlib import Path
+from typing import Optional, List
 from pydantic_settings import BaseSettings
 from dotenv import load_dotenv
 
@@ -33,11 +34,12 @@ class Settings(BaseSettings):
     TOKEN_EXPIRATION_SECONDS: int = int(os.getenv("TOKEN_EXPIRATION_SECONDS", "86400"))
 
     # Database Configuration (MySQL 8.4)
-    DB_HOST: str = os.getenv("DB_HOST", "127.0.0.1")
+    DB_HOST: str = os.getenv("DB_HOST", "mysql-service")
     DB_PORT: int = int(os.getenv("DB_PORT", "3306"))
     DB_NAME: str = os.getenv("DB_NAME", "mediconnect")
-    DB_USER: str = os.getenv("DB_USER", "root")
+    DB_USER: str = os.getenv("DB_USER", "mediconnect_identity_user")
     DB_PASSWORD: str = os.getenv("DB_PASSWORD", "")
+    DB_SSL_CA: Optional[str] = os.getenv("DB_SSL_CA", None)
     USE_SQLITE_FALLBACK: bool = os.getenv("USE_SQLITE_FALLBACK", "False").strip().lower() in ("true", "1", "yes")
 
     # CORS
@@ -52,3 +54,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+

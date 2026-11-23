@@ -91,3 +91,4 @@ def test_admin_self_deactivation_guard(client, admin_user):
     )
     assert response.status_code == 400
     assert "cannot deactivate their own account" in response.json()["detail"]
+

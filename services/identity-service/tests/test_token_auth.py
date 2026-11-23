@@ -69,3 +69,4 @@ def test_malformed_tokens_rejected():
         assert is_valid is False
         assert payload is None
         assert error_msg is not None
+

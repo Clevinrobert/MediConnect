@@ -40,18 +40,23 @@ if USE_SQLITE_FALLBACK:
         }
     }
 else:
+    mysql_options = {
+        "charset": "utf8mb4",
+        "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
+    }
+    ssl_ca = os.getenv("DB_SSL_CA")
+    if ssl_ca and os.path.exists(ssl_ca):
+        mysql_options["ssl"] = {"ca": ssl_ca}
+
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
             "NAME": os.getenv("DB_NAME", "mediconnect"),
-            "USER": os.getenv("DB_USER", "root"),
+            "USER": os.getenv("DB_USER", "mediconnect_identity_user"),
             "PASSWORD": os.getenv("DB_PASSWORD", ""),
-            "HOST": os.getenv("DB_HOST", "127.0.0.1"),
+            "HOST": os.getenv("DB_HOST", "mysql-service"),
             "PORT": os.getenv("DB_PORT", "3306"),
-            "OPTIONS": {
-                "charset": "utf8mb4",
-                "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
-            },
+            "OPTIONS": mysql_options,
         }
     }
 
