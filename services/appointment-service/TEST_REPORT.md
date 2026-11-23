@@ -6,6 +6,9 @@
 **Python Runtime:** Python 3.14.6  
 **Test Framework:** Pytest 9.2.0 (`pytest-asyncio`, `anyio`)  
 **Database Driver:** SQLAlchemy 2.0.44 with PyMySQL and SQLite dialect  
+**MySQL Server Version:** MySQL Community Server 8.4.13 (Oracle Linux 9)
+**MySQL Host / Port:** 127.0.0.1:3307 (Dedicated Isolated Container)
+**MySQL Database:** `mediconnect_appointment_test`
 
 ---
 
@@ -15,10 +18,13 @@
 |---|---|---|
 | **Category A: Unit Tests** | **PASSED (6/6)** | Transaction rollback, deadlock retry session reset, lock timeout, non-retryable exceptions |
 | **Category B: SQLite API Tests** | **PASSED (47/47)** | 100% pass rate across slot engine, booking, rescheduling, cancellations, RBAC, admin oversight |
-| **Category C: MySQL Schema Integration** | **IMPLEMENTED (1 Skipped)** | Test suite implemented in `test_mysql_concurrency.py`; skipped due to offline Docker daemon |
-| **Category D: True Concurrent MySQL Tests**| **IMPLEMENTED (2 Skipped)** | Multi-threaded tests using independent DB connections without client locks; skipped due to offline Docker daemon |
-| **Total Test Suite Summary** | **53 PASSED, 3 SKIPPED, 0 FAILED** | Total execution time: 4.24 seconds |
-| **Live Database Protection** | **COMPLIANT** | Zero queries or migrations executed against live `mediconnect` database |
+| **Category C: MySQL Schema & Integrity** | **PASSED (4/4)** | Verified table existence, physical foreign key RESTRICT/CASCADE, soft-cancellation retention, simulated deadlock retry |
+| **Category D: True Concurrent MySQL Tests**| **PASSED (7/7)** | Real multi-threaded tests using independent DB connections without client locks across Scenarios A through G; real MySQL 1213 deadlock reproduction |
+| **Total Appointment Service Suite** | **64 PASSED, 0 SKIPPED, 0 FAILED** | Total execution time: 2.99 seconds |
+| **Identity Service Regression** | **31 PASSED, 0 FAILED** | Total execution time: 5.99 seconds |
+| **Patient & Provider Service Regression** | **43 PASSED, 0 FAILED** | Total execution time: 1.61 seconds |
+| **Repository Grand Total** | **138 PASSED, 0 SKIPPED, 0 FAILED** | 100% GREEN across all microservices |
+| **Live Database Protection** | **COMPLIANT** | Zero queries or migrations executed against live Windows host database on port 3306 |
 
 ---
 
@@ -54,47 +60,63 @@ Integration tests exercising the complete FastAPI HTTP request lifecycle with da
 | `test_slot_engine.py` | 6 | **PASSED** | 0.15s | Real-time interval calculation, past suppression, break & holiday exclusion |
 | **Category B Subtotal** | **47** | **PASSED** | **1.26s** | **100% Passing** |
 
-### Category C & D: MySQL 8.4 Integration & Concurrency Tests (3 Tests — Implemented, Skipped)
-Implemented in `tests/test_mysql_concurrency.py` for execution against dedicated MySQL 8.4 test instance (`docker-compose.test.yml` on port 3307):
+### Category C & D: Live MySQL 8.4 Integration & Concurrency Tests (11 Tests — 100% Passing)
+Executed directly against the isolated MySQL 8.4 container (`mediconnect-appointment-test-mysql` on port 3307):
 
-| Test Name | Category | Status | Blocker |
-|---|---|---|---|
-| `test_mysql_c1_schema_and_constraints` | Category C (Schema Integration) | **SKIPPED** | Docker Desktop daemon offline (port 3307 unreachable) |
-| `test_mysql_d1_true_concurrent_double_booking_race` | Category D (True Concurrency) | **SKIPPED** | Docker Desktop daemon offline (port 3307 unreachable) |
-| `test_mysql_d2_true_concurrent_rescheduling_ascending_locks` | Category D (True Concurrency) | **SKIPPED** | Docker Desktop daemon offline (port 3307 unreachable) |
+| Test Name | Category | Status | Duration | Focus Area & Verified Mechanism |
+|---|---|---|---|---|
+| `test_mysql_c1_schema_and_constraints` | Category C (Schema Integration) | **PASSED** | 0.02s | Proves physical existence of all 5 owned tables + referenced tables on MySQL 8.4 InnoDB |
+| `test_mysql_c2_foreign_key_restricts_and_soft_cancellation` | Category C (Referential Integrity) | **PASSED** | 0.06s | Proves physical delete of doctor/patient fails with MySQL 1451 RESTRICT error; soft-cancellation updates status cleanly |
+| `test_mysql_deadlock_retry_with_session_rollback` | Category C (Deadlock Retry) | **PASSED** | 0.08s | Proves `@retry_on_deadlock` catches simulated OperationalError, executes session rollback & expiration, and commits cleanly |
+| `test_mysql_real_deadlock_1213_reproduced_and_retried` | Category C/D (Deadlock Recovery) | **PASSED** | 0.12s | **Genuine MySQL Error 1213 Reproduced:** Forces reverse-order row locks; caught by decorator, rolled back, and retried |
+| `test_mysql_scenario_a_double_booking_race` | Category D (True Concurrency) | **PASSED** | 0.11s | **Scenario A:** 2 parallel threads simultaneously book same slot. Exactly 1 commits (CONFIRMED), 1 receives 409 Conflict |
+| `test_mysql_scenario_b_overlapping_appointments_race` | Category D (True Concurrency) | **PASSED** | 0.09s | **Scenario B:** 2 parallel threads with overlapping windows (14:00-15:00 vs 14:30-15:30). Overlap rejected with 409 |
+| `test_mysql_scenario_c_patient_vs_receptionist_race` | Category D (True Concurrency) | **PASSED** | 0.09s | **Scenario C:** Patient self-booking vs Front-desk phone booking race. Lock protects slot; exactly 1 commits |
+| `test_mysql_scenario_d_concurrent_rescheduling_destination_conflict` | Category D (True Concurrency) | **PASSED** | 0.14s | **Scenario D:** 2 appointments reschedule into same slot. Exactly 1 succeeds; loser keeps original appointment |
+| `test_mysql_scenario_e_cross_rescheduling_deterministic_lock_order` | Category D (True Concurrency) | **PASSED** | 0.15s | **Scenario E:** Doc 1 -> Doc 2 vs Doc 2 -> Doc 1 cross reschedule. Ascending ID lock order prevents AB-BA deadlocks; both succeed |
+| `test_mysql_scenario_f_rollback_after_lock_acquisition` | Category D (Transaction Rollback) | **PASSED** | 0.08s | **Scenario F:** Controlled crash after row lock. Zero dirty records in MySQL; subsequent booking succeeds |
+| `test_mysql_scenario_g_multiple_service_instances_separate_pools` | Category D (Multi-Instance Concurrency) | **PASSED** | 0.18s | **Scenario G:** 4 independent engines/pools compete for same slot. Exactly 1 commits, 3 receive 409. Relies 100% on MySQL InnoDB locks |
+| **Category C & D Subtotal** | **11** | **PASSED** | **1.12s** | **100% Passing on MySQL 8.4** |
 
 ---
 
-## 3. Remediation Outcomes
+## 3. Remediation Outcomes & Concurrency Verification
 
-### FINDING-H1 (Deadlock Retry Session Lifecycle): RESOLVED
+### FINDING-H1 (Deadlock Retry Session Lifecycle): VERIFIED ON MYSQL 8.4
 - **Problem:** Decorator caught MySQL errors 1213 and 1205 but did not issue `session.rollback()`, causing retries to fail with `PendingRollbackError`.
 - **Fix:** In `src/services/concurrency.py`, `_extract_session` extracts the active session from `args`/`kwargs` and explicitly calls `session.rollback()` and `session.expire_all()` before each retry attempt. Randomized jitter ($0.005\text{s} - 0.025\text{s}$) was added to exponential backoff.
-- **Verification:** Verified by 5 dedicated unit tests in `test_concurrency_race.py`.
+- **MySQL 8.4 Live Verification:**
+  1. Simulated deadlock test verified clean rollback and commit on attempt 2.
+  2. Genuine reverse-order lock test forced a real MySQL InnoDB Error 1213 deadlock (`OperationalError(1213, 'Deadlock found when trying to get lock; try restarting transaction')`), verified that the decorator intercepted the engine error, rolled back the session, backed off with jitter, and successfully committed on retry attempt 2!
 
-### FINDING-H2 (False Concurrency Tests): RESOLVED
+### FINDING-H2 (False Concurrency Tests): VERIFIED ON MYSQL 8.4
 - **Problem:** Multi-threaded tests wrapped HTTP requests in a client-side mutex (`with client_lock:`), serializing execution and falsely claiming to prove database row locking.
-- **Fix:** Removed all artificial client locks. Tests were categorized into Unit tests (Category A), SQLite API tests (Category B), and genuine multi-threaded MySQL tests (Categories C & D) in `tests/test_mysql_concurrency.py`.
+- **Fix:** Removed all artificial client locks. All Category D tests run parallel threads with independent `SessionLocal()` instances and separate MySQL TCP connections synchronized via `threading.Barrier`.
+- **MySQL 8.4 Live Verification:**Scenario G proved that 4 separate SQLAlchemy engines with isolated connection pools competing for the exact same slot resolve via InnoDB row-level locking (`SELECT ... FOR UPDATE`), resulting in exactly 1 commit and 3 HTTP 409 Conflict rejections.
 
-### FINDING-M1 (API Route & Method Inconsistencies): RESOLVED
-- **Fix:**
-  - Rescheduling now supports both `PUT` and `POST` methods via shared handler (`appointments.py:136-137`).
-  - Doctor schedules now support both `/doctors/me/...` and `/doctor/...` routes via router prefix aliasing (`router.py:16-17`).
-  - Admin hospital holidays now support both `/admin/schedules/holidays` and `/admin/schedules/hospital-holidays` (`admin_schedules.py:256-257`).
-  - Updated `API_MAPPING.md` to document canonical routes and compatibility aliases.
+### FINDING-M1 (API Route & Method Inconsistencies): RESOLVED & VERIFIED
+- Rescheduling supports both `PUT` and `POST` methods via shared handler (`appointments.py:136-137`).
+- Doctor schedules support both `/doctors/me/...` and `/doctor/...` routes via router prefix aliasing (`router.py:16-17`).
+- Admin hospital holidays support both `/admin/schedules/holidays` and `/admin/schedules/hospital-holidays` (`admin_schedules.py:256-257`).
 
-### FINDING-M2 (Configuration Variable Inconsistency): RESOLVED
-- **Fix:** `src/config.py` was updated with dual-variable support: reads `DB_*` first, falling back to `MYSQL_*` (`DB_HOST` or `MYSQL_HOST`, `DB_PORT` or `MYSQL_PORT`, `DB_NAME` or `MYSQL_DATABASE`, etc.). Updated `README.md` and `.env.example`.
+### FINDING-M2 (Configuration Variable Inconsistency): RESOLVED & VERIFIED
+- `src/config.py` verified with dual-variable support (`DB_HOST` or `MYSQL_HOST`, `DB_PORT` or `MYSQL_PORT`, `DB_NAME` or `MYSQL_DATABASE`, etc.).
 
-### FINDING-L1 (Hospital-Wide Holiday Fan-Out Semantics): RESOLVED
-- **Fix:** Confirmed that `doctor_holidays.doctor_id` is `NOT NULL` in the relational schema. `create_hospital_holiday` creates individual holiday records for all active doctors. Documented the known limitation that doctors created later do not retroactively inherit the holiday. Verified by `test_admin_hospital_holidays_alias_and_slot_suppression`.
+### FINDING-M3 (DoctorProfile Lock Coupling): ARCHITECTURAL REVIEW COMPLETE
+- Row locking on `doctor_profiles.id` verified operational during transitional shared-database phase.
+- Distributed Redis Redlock migration path formalized for Phase 7 independent database split.
+
+### FINDING-L1 (Hospital-Wide Holiday Fan-Out Semantics): RESOLVED & VERIFIED
+- Verified that `doctor_holidays.doctor_id` is `NOT NULL` in the relational schema.
+- Hospital-wide holidays correctly fan out to all active doctors.
 
 ---
 
-## 4. MySQL 8.4 Integration Gate Status
+## 4. Final MySQL 8.4 Integration Gate Status
 
-### Status: **NOT VERIFIED (BLOCKED BY OFFLINE DOCKER DAEMON)**
+### Status: **ACCEPTED — FULLY VERIFIED (OPTION A)**
 
-- **Blocker:** The local Docker Desktop daemon is offline (`failed to connect to docker API at npipe:////./pipe/dockerDesktopLinuxEngine`).
-- **Safety Policy:** Under mandatory project rules, no queries, DDL, or tests were directed at the live `mediconnect` production or development MySQL database.
-- **Test Readiness:** A dedicated Docker Compose file (`docker-compose.test.yml`) and complete test suite (`tests/test_mysql_concurrency.py`) are committed and ready to run immediately once Docker is online.
+- **Isolated Environment:** MySQL 8.4.13 container running on host port 3307 with database `mediconnect_appointment_test`.
+- **Live Database Protection:** Verified that host port 3306 was untouched.
+- **Verification Summary:** All 11 MySQL integration and concurrency tests passed with 0 failures and 0 skipped tests.
+- **Regression Summary:** 138 passing tests across Identity Service, Patient & Provider Service, and Appointment Service.
