@@ -13,6 +13,8 @@ api_router = APIRouter()
 
 api_router.include_router(appointments_router)
 api_router.include_router(availability_router)
-api_router.include_router(schedules_router)
+api_router.include_router(schedules_router, prefix="/doctors/me")
+api_router.include_router(schedules_router, prefix="/doctor")
 api_router.include_router(admin_appointments_router)
 api_router.include_router(admin_schedules_router)
+

@@ -32,12 +32,12 @@ class Settings(BaseSettings):
         "django-insecure-mediconnect-foundation-key-change-in-production-2026"
     )
 
-    # Database Configuration (MySQL 8.4)
-    DB_HOST: str = os.getenv("DB_HOST", "mysql-service")
-    DB_PORT: int = int(os.getenv("DB_PORT", "3306"))
-    DB_NAME: str = os.getenv("DB_NAME", "mediconnect")
-    DB_USER: str = os.getenv("DB_USER", "mediconnect_appointment_user")
-    DB_PASSWORD: str = os.getenv("DB_PASSWORD", "SecureAppointmentMicroservicePassword2026!")
+    # Database Configuration (MySQL 8.4) with dual DB_* / MYSQL_* variable support
+    DB_HOST: str = os.getenv("DB_HOST") or os.getenv("MYSQL_HOST", "mysql-service")
+    DB_PORT: int = int(os.getenv("DB_PORT") or os.getenv("MYSQL_PORT", "3306"))
+    DB_NAME: str = os.getenv("DB_NAME") or os.getenv("MYSQL_DATABASE", "mediconnect")
+    DB_USER: str = os.getenv("DB_USER") or os.getenv("MYSQL_USER", "mediconnect_appointment_user")
+    DB_PASSWORD: str = os.getenv("DB_PASSWORD") or os.getenv("MYSQL_PASSWORD", "SecureAppointmentMicroservicePassword2026!")
     DB_SSL_CA: Optional[str] = os.getenv("DB_SSL_CA", None)
     USE_SQLITE_FALLBACK: bool = os.getenv("USE_SQLITE_FALLBACK", "False").strip().lower() in ("true", "1", "yes")
     SQLITE_DB_PATH: Optional[str] = os.getenv("SQLITE_DB_PATH", None)
@@ -62,3 +62,4 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+

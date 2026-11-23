@@ -254,6 +254,7 @@ def list_admin_holidays(
 
 
 @router.post("/holidays", response_model=AdminHolidayResponseSchema, status_code=status.HTTP_201_CREATED)
+@router.post("/hospital-holidays", response_model=AdminHolidayResponseSchema, status_code=status.HTTP_201_CREATED)
 def create_admin_holiday(
     payload: AdminHolidayCreateSchema,
     current_user: dict = Depends(require_role([RoleEnum.ADMIN.value])),
@@ -337,3 +338,4 @@ def delete_admin_unavailable_period(
     deleted = ScheduleService.delete_unavailable_period(db, period_id)
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unavailable period with ID {period_id} not found.")
+

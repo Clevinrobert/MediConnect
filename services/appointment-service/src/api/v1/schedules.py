@@ -23,7 +23,7 @@ from ...schemas import (
     DoctorUnavailablePeriodCreateSchema,
 )
 
-router = APIRouter(prefix="/doctors/me", tags=["Doctor Scheduling & Availability"])
+router = APIRouter(tags=["Doctor Scheduling & Availability"])
 
 
 def _get_doctor_profile_id(db: Session, user_id: int) -> int:
@@ -180,6 +180,7 @@ def delete_my_holiday(
 
 
 @router.get("/unavailable-periods", response_model=List[DoctorUnavailablePeriodSchema])
+@router.get("/unavailabilities", response_model=List[DoctorUnavailablePeriodSchema])
 def get_my_unavailable_periods(
     current_user: dict = Depends(require_role([RoleEnum.DOCTOR.value])),
     db: Session = Depends(get_db)
@@ -190,6 +191,7 @@ def get_my_unavailable_periods(
 
 
 @router.post("/unavailable-periods", response_model=DoctorUnavailablePeriodSchema, status_code=status.HTTP_201_CREATED)
+@router.post("/unavailabilities", response_model=DoctorUnavailablePeriodSchema, status_code=status.HTTP_201_CREATED)
 def create_my_unavailable_period(
     payload: DoctorUnavailablePeriodCreateSchema,
     current_user: dict = Depends(require_role([RoleEnum.DOCTOR.value])),
@@ -209,3 +211,18 @@ def create_my_unavailable_period(
         return p
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.delete("/unavailable-periods/{period_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/unavailabilities/{period_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_unavailable_period(
+    period_id: int,
+    current_user: dict = Depends(require_role([RoleEnum.DOCTOR.value])),
+    db: Session = Depends(get_db)
+):
+    """Deletes an unavailable period."""
+    doc_id = _get_doctor_profile_id(db, current_user["id"])
+    deleted = ScheduleService.delete_unavailable_period(db, period_id, doc_id)
+    if not deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unavailable period not found.")
+
