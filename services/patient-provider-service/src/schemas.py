@@ -124,6 +124,25 @@ class PatientProfileSchema(BaseModel):
     updated_at: Optional[datetime] = None
 
 
+class PatientAdministrativeProfileSchema(BaseModel):
+    """
+    Administrative patient profile for front-desk receptionists and non-clinical staff.
+    Strictly excludes confidential medical summaries, allergies, and clinical histories.
+    """
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user_id: int
+    date_of_birth: Optional[date] = None
+    gender: str = ""
+    blood_group: str = "UNKNOWN"
+    emergency_contact_name: str = ""
+    emergency_contact_phone: str = ""
+    address: str = ""
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+
 class PatientProfileCreateSchema(BaseModel):
     user_id: int
     date_of_birth: Optional[date] = None

@@ -1,11 +1,11 @@
 # Patient & Provider Service — Automated Test Report
 
 **Service Name:** `patient-provider-service`  
-**Execution Timestamp:** 2026-11-23T13:12:30Z  
+**Execution Timestamp:** 2026-11-23T13:46:08Z  
 **Branch:** `feature/patient-provider-service`  
 **Test Framework:** Pytest 9.2.0 (Python 3.14.6)  
-**Total Tests:** 37  
-**Passed:** 37 (100%)  
+**Total Tests:** 42  
+**Passed:** 42 (100%)  
 **Failed:** 0  
 **Errors:** 0  
 
@@ -13,7 +13,7 @@
 
 ## 1. Executive Summary
 
-The automated test suite for `patient-provider-service` verifies end-to-end functionality across all 7 owned tables, security policies, token verifications, role-based access control (RBAC), patient data isolation, and Kubernetes health probes.
+The automated test suite for `patient-provider-service` verifies end-to-end functionality across all 7 owned tables, security policies, token verifications, role-based access control (RBAC), patient data isolation, role-specific response schemas (receptionist clinical masking), and Kubernetes health probes.
 
 All tests were executed against an isolated SQLite test database harness (`mediconnect_provider_test.sqlite3`) in temporary storage. **Zero connections or queries were made to the live or development MySQL database**, preserving schema integrity and migration history.
 
@@ -52,13 +52,18 @@ All tests were executed against an isolated SQLite test database harness (`medic
 | `test_create_speciality_forbidden_for_doctor` | **PASSED** | Enforces 403 Forbidden when clinician attempts speciality creation. |
 | `test_update_speciality_admin` | **PASSED** | Administrator updates speciality metadata. |
 
-### 2.4. Patient Profiles & Isolation (`test_patients.py`)
+### 2.4. Patient Profiles, Role-Specific Schemas & Isolation (`test_patients.py`)
 | Test Name | Status | Description |
 |---|---|---|
-| `test_get_my_patient_profile_creates_if_not_present` | **PASSED** | Autoprovisions baseline profile upon patient's first `/patients/me` access. |
-| `test_update_my_patient_profile` | **PASSED** | Patient updates demographics, blood group, emergency contacts, and medical history. |
-| `test_patient_isolation_cannot_view_other_patient_profile` | **PASSED** | **CRITICAL SECURITY:** Patient 202 is blocked with 403 Forbidden when attempting to view Patient 203's medical profile by ID or user_id. |
-| `test_staff_can_view_patient_profile` | **PASSED** | Clinical staff (Doctor) and Administrative staff (Admin) can access patient records for healthcare delivery. |
+| `test_get_my_patient_profile_creates_if_not_present` | **PASSED** | Auto-provisions baseline profile upon patient's first `/patients/me` access. |
+| `test_patient_can_access_own_full_profile` | **PASSED** | Patient updates and receives full profile including `medical_history_summary`. |
+| `test_patient_cannot_access_other_patient_profile` | **PASSED** | **CRITICAL ISOLATION:** Patient 202 is blocked with 403 Forbidden when attempting to view Patient 203's medical profile by ID or user_id. |
+| `test_receptionist_can_access_permitted_administrative_demographics` | **PASSED** | Receptionist can access demographics and contact information (phone, address, emergency contact) for triage. |
+| `test_receptionist_cannot_receive_medical_history_summary` | **PASSED** | **CRITICAL SECURITY:** Receptionist responses return `PatientAdministrativeProfileSchema` with `medical_history_summary` completely excluded. |
+| `test_receptionist_cannot_bypass_restrictions_through_any_endpoint` | **PASSED** | Verifies receptionist cannot receive medical summaries via `GET /patients/{id}`, `GET /patients/user/{id}`, or `GET /patients` list; `POST /patients` strips clinical history. |
+| `test_doctor_access_follows_verified_authorization_rules` | **PASSED** | Verified doctor role access receives full clinical profile with medical summary per authoritative monolith rules. |
+| `test_admin_permissions_remain_intact` | **PASSED** | Administrators retain full institutional supervision access. |
+| `test_unauthorized_patient_access_without_role` | **PASSED** | User without an authorized hospital role (e.g. GUEST) is blocked with 403 Forbidden. |
 | `test_list_patients_staff_allowed_patient_forbidden` | **PASSED** | Staff (Admin, Doctor, Receptionist) can list patients; patients are blocked with 403 Forbidden. |
 
 ### 2.5. Doctor Directory & Management (`test_doctors.py`)
