@@ -1,0 +1,140 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mediconnect-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-mediconnect}
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_ROOT_PASSWORD: "${DB_PASSWORD:-}"
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  django:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mediconnect-app:latest
+    container_name: mediconnect-django
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-mediconnect-foundation-key-change-in-production-2026}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0,django,fastapi}
+      DB_NAME: ${DB_NAME:-mediconnect}
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      USE_SQLITE_FALLBACK: "False"
+      FASTAPI_HOST: "0.0.0.0"
+      FASTAPI_PORT: 8000
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend
+      - ./storage:/app/storage
+      - ./protected_documents:/app/protected_documents
+    command: >
+      sh -c "
+        echo '>> [MediConnect] Waiting for MySQL database...' &&
+        python scripts/wait_for_db.py 30 2 &&
+        echo '>> [MediConnect] Applying database migrations...' &&
+        python backend/django_app/manage.py migrate --noinput &&
+        echo '>> [MediConnect] Seeding canonical system roles...' &&
+        python backend/django_app/manage.py seed_roles &&
+        echo '>> [MediConnect] Seeding departments, specialities, and demo accounts...' &&
+        python backend/django_app/manage.py seed_phase2_data &&
+        echo '>> [MediConnect] Seeding doctor schedules and appointments...' &&
+        python backend/django_app/manage.py seed_phase3_data &&
+        echo '>> [MediConnect] Starting Django Web Application on http://0.0.0.0:8080 ...' &&
+        python backend/django_app/manage.py runserver 0.0.0.0:8080
+      "
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8080/login/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  fastapi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mediconnect-app:latest
+    container_name: mediconnect-fastapi
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      django:
+        condition: service_healthy
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-mediconnect-foundation-key-change-in-production-2026}
+      FASTAPI_DEBUG: ${FASTAPI_DEBUG:-True}
+      FASTAPI_HOST: "0.0.0.0"
+      FASTAPI_PORT: 8000
+      FASTAPI_CORS_ORIGINS: ${FASTAPI_CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000,http://localhost:8080,http://127.0.0.1:8080}
+      DB_NAME: ${DB_NAME:-mediconnect}
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      USE_SQLITE_FALLBACK: "False"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend
+      - ./storage:/app/storage
+      - ./protected_documents:/app/protected_documents
+    command: >
+      sh -c "
+        echo '>> [MediConnect] Starting FastAPI REST API on http://0.0.0.0:8000 ...' &&
+        uvicorn main:app --app-dir backend/fastapi_app --host 0.0.0.0 --port 8000 --reload
+      "
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8000/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: mediconnect-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: ${DB_USER:-root}
+      PMA_PASSWORD: "${DB_PASSWORD:-}"
+      MYSQL_ROOT_PASSWORD: "${DB_PASSWORD:-}"
+      PMA_ALLOW_EMPTY_PASSWORD: "yes"
+      UPLOAD_LIMIT: 64M
+    ports:
+      - "8085:80"
+
+volumes:
+  mysql_data:
+    driver: local

@@ -1,0 +1,245 @@
+{% extends "auth/base_auth.html" %}
+{% load static %}
+
+{% block title %}Sign In | MediConnect Healthcare{% endblock %}
+
+{% block content %}
+<div class="auth-split-wrapper">
+    <!-- Left Hero & Branding Section -->
+    <div class="auth-brand-pane">
+        <div class="auth-brand-content">
+            <!-- Brand Logo -->
+            <a href="/" class="auth-brand-logo" title="Back to MediConnect">
+                <span class="auth-brand-icon">+</span>
+                <span class="auth-brand-name">Medi<span class="auth-brand-highlight">Connect</span></span>
+            </a>
+
+            <!-- Tagline Badge -->
+            <div class="auth-tagline-badge">
+                <span class="pulse-dot"></span>
+                <span>Clinical Telehealth &amp; Patient Records</span>
+            </div>
+
+            <!-- Hero Headline & Description -->
+            <div>
+                <h1 class="auth-hero-heading">
+                    Clinical Care &amp; Patient Workstation.
+                </h1>
+                <p class="auth-hero-lead">
+                    A unified healthcare portal connecting patients and medical doctors through instant specialist appointments, digital consultations, and encrypted health records.
+                </p>
+            </div>
+
+            <!-- Feature Overview -->
+            <div class="auth-feature-list">
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Patient Consultations &amp; Care</h4>
+                        <p>Specialist appointment booking, real-time availability, and secure telehealth sessions.</p>
+                    </div>
+                </div>
+
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Physician Clinical Workstation</h4>
+                        <p>Patient health records, daily clinical rosters, diagnostic documentation, and treatment plans.</p>
+                    </div>
+                </div>
+
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Verified Digital Prescriptions</h4>
+                        <p>Electronic prescription generation with SHA-256 integrity verification and PDF downloads.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Brand Footer with Trust Badges -->
+            <div class="auth-brand-footer">
+                <div class="auth-uptime-indicator">
+                    <span class="uptime-dot"></span>
+                    <span>Clinical Telehealth Active &bull; 99.99% Availability</span>
+                </div>
+                <div class="auth-security-badges">
+                    <span class="badge-pill">HIPAA &amp; GDPR Compliant</span>
+                    <span class="badge-pill">MySQL 8.0 Secure Storage</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Authentication Form Pane -->
+    <div class="auth-form-pane">
+        <div class="auth-form-card">
+            <!-- Mobile Brand Header -->
+            <div class="auth-mobile-header">
+                <a href="/" class="auth-brand-logo">
+                    <span class="auth-brand-icon">+</span>
+                    <span class="auth-brand-name">Medi<span class="auth-brand-highlight">Connect</span></span>
+                </a>
+                <span class="auth-mobile-tag">Clinical Portal</span>
+            </div>
+
+            <!-- Header -->
+            <div class="auth-card-header">
+                <!--div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <span class="role-badge badge-doctor" style="font-size: 11px;">Doctor</span>
+                    <span style="color: var(--text-muted); font-size: 12px;">&bull;</span>
+                    <span class="role-badge badge-patient" style="font-size: 11px;">Patient</span>
+                </div-->
+                <h2 class="auth-card-title">Sign In</h2>
+                <p class="auth-card-subtitle">
+                    Sign in to your patient account or physician clinical workstation.
+                </p>
+            </div>
+
+            <!-- Alert / Flash Messages -->
+            {% if messages %}
+                <div class="auth-messages">
+                    {% for message in messages %}
+                        <div class="auth-alert auth-alert-{{ message.tags }}">
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <!-- Unified Clinical Login Form -->
+            <form method="POST" action="/login/" class="auth-form" id="loginForm">
+                {% csrf_token %}
+                
+                {% if request.GET.next %}
+                    <input type="hidden" name="next" value="{{ request.GET.next }}">
+                {% endif %}
+
+                <!-- Username or Email Field -->
+                <div class="form-group">
+                    <label for="username" class="form-label">Username or Email Address</label>
+                    <input 
+                        type="text" 
+                        id="username" 
+                        name="username" 
+                        class="form-control" 
+                        placeholder="Enter username or email address" 
+                        value="{{ username|default:'' }}"
+                        required 
+                        autofocus
+                    >
+                    <div class="form-help-hint">
+                        Patients can use their email or username.
+                    </div>
+                </div>
+
+                <!-- Password Field -->
+                <div class="form-group">
+                    <div class="password-label-row">
+                        <label for="password" class="form-label" style="margin-bottom: 0;">Password</label>
+                        <button type="button" class="auth-help-trigger" onclick="toggleHelpModal(true)">
+                            Need Help?
+                        </button>
+                    </div>
+                    <div style="position: relative;">
+                        <input 
+                            type="password" 
+                            id="password" 
+                            name="password" 
+                            class="form-control" 
+                            placeholder="Enter password" 
+                            style="padding-right: 4.5rem;"
+                            required
+                        >
+                        <button type="button" class="password-text-toggle" id="togglePasswordBtn" aria-label="Toggle password visibility">
+                            Show
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" class="btn btn-primary btn-block auth-btn-submit" id="submitBtn">
+                    <span>Sign In to Healthcare Portal</span>
+                    <span class="btn-arrow-icon">&rarr;</span>
+                </button>
+            </form>
+
+            <!-- Card Bottom Registration & Admin Prompt -->
+            <div class="auth-card-footer">
+                <div class="auth-register-banner">
+                    <span>New patient seeking care?</span>
+                    <a href="/register/" class="auth-action-link">Register Account &rarr;</a>
+                </div>
+
+                <!--div style="background: #F8FAFC; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem 1rem; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px;">
+                    <span style="color: var(--text-muted);">Hospital Administrator?</span>
+                    <a href="/admin-login/" style="color: var(--primary); font-weight: 700; text-decoration: none;">
+                        Admin Sign In Portal &rarr;
+                    </a>
+                </div>
+            </div-->
+
+            <!-- Public Utility Links>
+            <div class="auth-public-nav">
+                <a href="/doctors/" class="public-nav-link">Doctor Directory</a>
+                <!--span class="nav-sep">&bull;</span>
+                <a href="/admin-login/" class="public-nav-link">Admin Portal</a>
+                <span class="nav-sep">&bull;</span>
+                <a href="/" class="public-nav-link">Home</a-->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Assistance Modal -->
+<div class="auth-modal-backdrop" id="helpModal" style="display: none;">
+    <div class="auth-modal-box">
+        <div class="auth-modal-header">
+            <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--text-dark);">Healthcare Portal Assistance</h3>
+            <button type="button" class="auth-modal-close" onclick="toggleHelpModal(false)">&times;</button>
+        </div>
+        <div class="auth-modal-body">
+            <p style="color: var(--text-secondary); margin-bottom: 1rem; line-height: 1.5; font-size: 13px;">
+                Standard clinical and patient credentials for system evaluation:
+            </p>
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 0.85rem 1rem; font-size: 12.5px; line-height: 1.9;">
+                <div><strong>Patient:</strong> <code>patient_john</code> / <code>PatientPassword123!</code></div>
+                <div><strong>Doctor:</strong> <code>dr_smith</code> / <code>DoctorPassword123!</code></div>
+                <div><strong>Receptionist:</strong> <code>receptionist_mary</code> / <code>ReceptionistPass123!</code></div>
+            </div>
+            <div style="margin-top: 1rem; padding: 0.75rem 1rem; background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; font-size: 12px; color: #1E40AF;">
+                <!--strong>Looking for Administrator access?</strong><br>
+                Please use the dedicated <a href="/admin-login/" style="color: #2563EB; font-weight: 700;">Administrator Portal</a-->.
+            </div>
+        </div>
+        <div class="auth-modal-footer">
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleHelpModal(false)">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    const togglePasswordBtn = document.getElementById('togglePasswordBtn');
+    const passwordInput = document.getElementById('password');
+
+    if (togglePasswordBtn && passwordInput) {
+        togglePasswordBtn.addEventListener('click', function() {
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                togglePasswordBtn.textContent = 'Hide';
+            } else {
+                passwordInput.type = 'password';
+                togglePasswordBtn.textContent = 'Show';
+            }
+        });
+    }
+
+    window.toggleHelpModal = function(show) {
+        const modal = document.getElementById('helpModal');
+        if (modal) {
+            modal.style.display = show ? 'flex' : 'none';
+        }
+    };
+})();
+</script>
+{% endblock %}

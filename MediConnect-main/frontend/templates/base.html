@@ -1,0 +1,424 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>{% block title %}MediConnect | Hospital Management &amp; Telehealth{% endblock %}</title>
+    <!-- Favicon -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232563EB'><path d='M19 10.5h-5.5V5c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v5.5H5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5h5.5V19c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5v-5.5H19c.83 0 1.5-.67 1.5-1.5s-.67-1.5-1.5-1.5z'/></svg>">
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Main Modern Stylesheet (cache-busted) -->
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=6.0">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="app-layout">
+        <!-- ================================================================= -->
+        <!-- Fixed Meditech Left Sidebar                                       -->
+        <!-- ================================================================= -->
+        <aside class="app-sidebar" id="appSidebar">
+            <div class="sidebar-header">
+                <a href="/" class="sidebar-brand">
+                    <span class="brand-icon">+</span>
+                    <span class="brand-text">Medi<span class="brand-highlight">Connect</span></span>
+                </a>
+            </div>
+
+            <div class="sidebar-content">
+                {% if user.is_authenticated %}
+                    <!-- ADMIN NAVIGATION -->
+                    {% if user.is_staff or "ADMIN" in user.role_names %}
+                        <div>
+                            <div class="nav-group-title">Executive Operations</div>
+                            <ul class="nav-list">
+                                <li class="nav-item">
+                                    <a href="/admin/dashboard/" class="nav-link">
+                                        <span>Executive Hub</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/admin/appointments/" class="nav-link">
+                                        <span>Master Appointments</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/admin/reports/" class="nav-link">
+                                        <span>Reports &amp; Analytics</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div>
+                            <div class="nav-group-title">Hospital Directory</div>
+                            <ul class="nav-list">
+                                <li class="nav-item">
+                                    <a href="/admin/patients/" class="nav-link">
+                                        <span>Patient Directory</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/admin/doctors/" class="nav-link">
+                                        <span>Doctor Accounts</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/doctors/" class="nav-link">
+                                        <span>Public Directory</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/admin/users/" class="nav-link">
+                                        <span>System Users</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div>
+                            <div class="nav-group-title">Clinical Capacity</div>
+                            <ul class="nav-list">
+                                <li class="nav-item">
+                                    <a href="/admin/departments/" class="nav-link">
+                                        <span>Departments</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/admin/schedules/" class="nav-link">
+                                        <span>Schedules &amp; Shifts</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    {% endif %}
+
+                    <!-- DOCTOR NAVIGATION -->
+                    {% if "DOCTOR" in user.role_names and not user.is_staff and not "ADMIN" in user.role_names %}
+                        <div>
+                            <div class="nav-group-title">Clinical Workspace</div>
+                            <ul class="nav-list">
+                                <li class="nav-item">
+                                    <a href="/doctor/dashboard/" class="nav-link">
+                                        <span>Doctor Portal</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/doctor/schedule/" class="nav-link">
+                                        <span>My Roster &amp; Shifts</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/doctors/" class="nav-link">
+                                        <span>Colleague Directory</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/doctor/profile/" class="nav-link">
+                                        <span>Doctor Credentials</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    {% endif %}
+
+                    <!-- RECEPTIONIST NAVIGATION -->
+                    {% if "RECEPTIONIST" in user.role_names and not user.is_staff and not "ADMIN" in user.role_names %}
+                        <div>
+                            <div class="nav-group-title">Front Desk Operations</div>
+                            <ul class="nav-list">
+                                <li class="nav-item">
+                                    <a href="/receptionist/dashboard/" class="nav-link">
+                                        <span>Front Desk Hub</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/receptionist/appointments/" class="nav-link">
+                                        <span>Daily Patient Roster</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/receptionist/patients/" class="nav-link">
+                                        <span>Patient Intake &amp; Registry</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/patient/appointments/book/" class="nav-link">
+                                        <span>Book Appointment</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/doctors/" class="nav-link">
+                                        <span>Doctor Availability</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    {% endif %}
+
+                    <!-- PATIENT NAVIGATION -->
+                    {% if "PATIENT" in user.role_names and not user.is_staff and not "ADMIN" in user.role_names and not "DOCTOR" in user.role_names and not "RECEPTIONIST" in user.role_names %}
+                        <div>
+                            <div class="nav-group-title">Patient Portal</div>
+                            <ul class="nav-list">
+                                <li class="nav-item">
+                                    <a href="/patient/dashboard/" class="nav-link">
+                                        <span>My Health Hub</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/patient/appointments/" class="nav-link">
+                                        <span>My Appointments</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/patient/appointments/book/" class="nav-link">
+                                        <span>Book Consultation</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/patient/history/" class="nav-link">
+                                        <span>Medical Records</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/patient/prescriptions/" class="nav-link">
+                                        <span>Electronic Prescriptions</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/doctors/" class="nav-link">
+                                        <span>Find Doctors</span>
+                                    </a>
+                                </li>
+                                <li class="nav-item">
+                                    <a href="/patient/profile/" class="nav-link">
+                                        <span>Demographics</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
+                    {% endif %}
+
+                    <!-- COMMON / NOTIFICATIONS -->
+                    <div>
+                        <div class="nav-group-title">Account &amp; Alerts</div>
+                        <ul class="nav-list">
+                            <li class="nav-item">
+                                <a href="/notifications/" class="nav-link" style="display: flex; align-items: center; justify-content: space-between;">
+                                    <span>Notifications</span>
+                                    {% if unread_notifications_count and unread_notifications_count > 0 %}
+                                        <span style="background: var(--primary); color: white; border-radius: 9999px; font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.45rem;">
+                                            {{ unread_notifications_count }}
+                                        </span>
+                                    {% endif %}
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                {% else %}
+                    <!-- GUEST NAVIGATION -->
+                    <div>
+                        <div class="nav-group-title">Hospital Portal</div>
+                        <ul class="nav-list">
+                            <li class="nav-item">
+                                <a href="/" class="nav-link">
+                                    <span>Home</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="/login/" class="nav-link">
+                                    <span>Patient &amp; Doctor Sign In</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="/register/" class="nav-link">
+                                    <span>Register Patient</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="/doctors/" class="nav-link">
+                                    <span>Doctor Directory</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="/admin-login/" class="nav-link">
+                                    <span>Administrator Portal</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Sidebar Version Footer -->
+            <div class="sidebar-footer">
+                <div style="font-size: 11.5px; color: #64748B; display: flex; align-items: center; justify-content: space-between;">
+                    <span style="font-weight: 600;">MediConnect</span>
+                    <span class="role-badge" style="font-size: 10px; padding: 2px 8px; background: rgba(56, 189, 248, 0.12); color: #38BDF8; border: 1px solid rgba(56, 189, 248, 0.25);">v6.0 Neo</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ================================================================= -->
+        <!-- Main Application Shell                                            -->
+        <!-- ================================================================= -->
+        <div class="app-main">
+            <!-- Top Navigation Header -->
+            <header class="app-header">
+                <div class="header-left">
+                    <button class="sidebar-toggle-btn" id="sidebarToggle" aria-label="Toggle Navigation" title="Toggle Sidebar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="3" y1="6" x2="21" y2="6"></line>
+                            <line x1="3" y1="18" x2="21" y2="18"></line>
+                        </svg>
+                    </button>
+                    <form method="GET" action="{% if 'ADMIN' in user.role_names %}/admin/appointments/{% elif 'RECEPTIONIST' in user.role_names %}/receptionist/patients/{% else %}/doctors/{% endif %}" class="header-search">
+                        <span class="search-icon">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                        </span>
+                        <input type="text" name="q" class="header-search-input" placeholder="Search patients, appointments, records..." aria-label="Global Search">
+                    </form>
+                </div>
+
+                <div class="header-right">
+                    {% if user.is_authenticated %}
+                        <!-- Notifications Bell (Clean Minimal SVG) -->
+                        <a href="/notifications/" class="header-action-btn" title="View Notifications" style="position: relative;">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                            </svg>
+                            {% if unread_notifications_count and unread_notifications_count > 0 %}
+                                <span style="position: absolute; top: -2px; right: -2px; background: var(--primary); color: white; border-radius: 9999px; font-size: 0.65rem; font-weight: 700; min-width: 17px; height: 17px; display: flex; align-items: center; justify-content: center; padding: 0 3px; border: 2px solid white; line-height: 1;">
+                                    {{ unread_notifications_count }}
+                                </span>
+                            {% endif %}
+                        </a>
+
+                        <!-- User Profile & Dropdown Widget (Clean & Minimal) -->
+                        <div class="user-profile-dropdown-wrapper" style="position: relative;">
+                            <button type="button" class="user-profile-widget" id="userProfileBtn" aria-expanded="false" aria-haspopup="true" style="border: 1px solid var(--border-color); background: #FFFFFF;">
+                                <div class="user-avatar">
+                                    {{ user.username|slice:":1"|upper }}
+                                </div>
+                                <div class="user-info">
+                                    <span class="user-name">{{ user.username }}</span>
+                                    <span class="user-role-label" style="max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        {{ user.email|default:user.username }}
+                                    </span>
+                                </div>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--text-muted); margin-left: 4px; flex-shrink: 0;">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                </svg>
+                            </button>
+                            <div class="dropdown-menu" id="userProfileMenu" style="display: none; position: absolute; right: 0; top: 115%; background: #FFFFFF; border: 1px solid var(--border-color); border-radius: 10px; box-shadow: var(--shadow-md); min-width: 210px; padding: 0.5rem 0; z-index: 1000;">
+                                <div style="padding: 0.5rem 1rem; border-bottom: 1px solid var(--border-subtle); margin-bottom: 0.25rem;">
+                                    <strong style="display: block; font-size: 13px; color: var(--text-dark);">{{ user.username }}</strong>
+                                    <span style="display: block; font-size: 11px; color: var(--text-muted); word-break: break-all;">{{ user.email }}</span>
+                                    <span class="role-badge {% if 'ADMIN' in user.role_names %}badge-admin{% elif 'DOCTOR' in user.role_names %}badge-doctor{% elif 'RECEPTIONIST' in user.role_names %}badge-receptionist{% else %}badge-patient{% endif %}" style="margin-top: 0.35rem; font-size: 10.5px;">
+                                        {% for r in user.role_names %}{{ r }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                    </span>
+                                </div>
+                                {% if 'ADMIN' in user.role_names %}
+                                    <a href="/admin/dashboard/" class="dropdown-item" style="display: block; padding: 0.5rem 1rem; font-size: 12.5px; color: var(--text-dark); text-decoration: none;">
+                                        Executive Hub
+                                    </a>
+                                    <a href="/admin/users/" class="dropdown-item" style="display: block; padding: 0.5rem 1rem; font-size: 12.5px; color: var(--text-dark); text-decoration: none;">
+                                        Manage Users
+                                    </a>
+                                {% elif 'DOCTOR' in user.role_names %}
+                                    <a href="/doctor/dashboard/" class="dropdown-item" style="display: block; padding: 0.5rem 1rem; font-size: 12.5px; color: var(--text-dark); text-decoration: none;">
+                                        Clinical Workspace
+                                    </a>
+                                    <a href="/doctor/profile/" class="dropdown-item" style="display: block; padding: 0.5rem 1rem; font-size: 12.5px; color: var(--text-dark); text-decoration: none;">
+                                        Doctor Credentials
+                                    </a>
+                                {% elif 'RECEPTIONIST' in user.role_names %}
+                                    <a href="/receptionist/dashboard/" class="dropdown-item" style="display: block; padding: 0.5rem 1rem; font-size: 12.5px; color: var(--text-dark); text-decoration: none;">
+                                        Front Desk Hub
+                                    </a>
+                                    <a href="/receptionist/profile/" class="dropdown-item" style="display: block; padding: 0.5rem 1rem; font-size: 12.5px; color: var(--text-dark); text-decoration: none;">
+                                        Staff Profile
+                                    </a>
+                                {% else %}
+                                    <a href="/patient/dashboard/" class="dropdown-item" style="display: block; padding: 0.5rem 1rem; font-size: 12.5px; color: var(--text-dark); text-decoration: none;">
+                                        Health Hub
+                                    </a>
+                                    <a href="/patient/profile/" class="dropdown-item" style="display: block; padding: 0.5rem 1rem; font-size: 12.5px; color: var(--text-dark); text-decoration: none;">
+                                        Health Profile
+                                    </a>
+                                {% endif %}
+                                <div style="border-top: 1px solid var(--border-subtle); margin: 0.25rem 0;"></div>
+                                <a href="/logout/" class="dropdown-item" style="display: block; padding: 0.5rem 1rem; font-size: 12.5px; color: var(--danger); text-decoration: none;">
+                                    Sign Out
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Direct Logout Action -->
+                        <a href="/logout/" class="btn btn-outline btn-sm" style="padding: 0.4rem 0.8rem; font-size: 12.5px;">
+                            Sign Out
+                        </a>
+                    {% else %}
+                        <a href="/login/" class="btn btn-outline btn-sm">Sign In</a>
+                        <a href="/admin-login/" class="btn btn-outline btn-sm" style="font-size: 12px; color: var(--primary);">Admin Portal</a>
+                        <a href="/register/" class="btn btn-primary btn-sm">Register</a>
+                    {% endif %}
+                </div>
+            </header>
+
+            <!-- Main Content Canvas -->
+            <main class="app-content">
+                <!-- Flash Messages Container -->
+                {% if messages %}
+                    <div class="alert-container">
+                        {% for message in messages %}
+                            <div class="alert alert-{{ message.tags }}">
+                                <span>{{ message }}</span>
+                                <button type="button" class="alert-close" aria-label="Dismiss">&times;</button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% block content %}{% endblock %}
+            </main>
+
+            <!-- App Footer -->
+            <footer style="padding: 1.25rem 2rem; border-top: 1px solid var(--border-color); background: #FFFFFF; font-size: 12.5px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                <div>
+                    <strong>MediConnect</strong> &bull; Enterprise Healthcare &amp; Clinical Telehealth Platform
+                </div>
+                <div style="display: flex; gap: 0.75rem; align-items: center;">
+                    <span class="role-badge badge-doctor" style="font-size: 11px;">MySQL 8.0</span>
+                    <span class="role-badge badge-confirmed" style="font-size: 11px;">FastAPI v1.0</span>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Main JavaScript with Sidebar and Navigation Controls -->
+    <script src="{% static 'js/main.js' %}"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var sidebarToggle = document.getElementById('sidebarToggle');
+        var sidebar = document.getElementById('appSidebar');
+        if (sidebarToggle && sidebar) {
+            sidebarToggle.addEventListener('click', function() {
+                sidebar.classList.toggle('sidebar-open');
+            });
+        }
+    });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

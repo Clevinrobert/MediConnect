@@ -1,0 +1,540 @@
+{% extends "base.html" %}
+
+{% block title %}Doctor Account & Credential Management | MediConnect Admin{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <!-- Portal Header -->
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1.25rem;">
+        <div>
+            <h1 class="card-title" style="font-size: 1.6rem; color: var(--secondary); margin-bottom: 0.25rem;">
+                Doctor Account &amp; Credential Management
+            </h1>
+            <p class="card-subtitle" style="color: var(--text-muted); font-size: 0.95rem;">
+                Manage clinical practitioner accounts, medical licenses, department affiliations, speciality mappings, and booking eligibility.
+            </p>
+        </div>
+        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+            <a href="/admin/dashboard/" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                &larr; Admin Dashboard
+            </a>
+            <a href="/admin/users/" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                All Users
+            </a>
+            <a href="/admin/departments/" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                Departments
+            </a>
+            <button type="button" class="btn btn-primary" onclick="openCreateDoctorModal()" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                + Register Doctor
+            </button>
+        </div>
+    </div>
+
+    <!-- Doctor KPI Metric Cards -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin: 1.5rem 0;">
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid var(--primary);">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Total Doctors</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: var(--secondary); margin-top: 0.25rem;">{{ stats.total_doctors }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">
+                <span style="color: #059669; font-weight: 600;">{{ stats.active_doctors }} active</span> &bull; 
+                <span style="color: #dc2626; font-weight: 600;">{{ stats.inactive_doctors }} inactive</span>
+            </div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #16a34a;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Active Clinical Staff</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: #16a34a; margin-top: 0.25rem;">{{ stats.active_doctors }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Eligible for booking &amp; scheduling</div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #0284c7;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Telehealth Enabled</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: #0284c7; margin-top: 0.25rem;">{{ stats.telehealth_doctors }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Available for remote consultations</div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #7e22ce;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Clinical Departments</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: #7e22ce; margin-top: 0.25rem;">{{ stats.total_departments }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Hospital specialties &amp; units</div>
+        </div>
+    </div>
+
+    <!-- Search & Filter Controls -->
+    <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1.5rem;">
+        <form method="GET" action="/admin/doctors/" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;">
+            <div style="display: flex; gap: 0.5rem; flex: 1; min-width: 240px;">
+                <input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search by doctor name, license, qualifications..." style="flex: 1;">
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                <label for="dept_filter_select" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500; white-space: nowrap;">Department:</label>
+                <select name="department_id" id="dept_filter_select" class="form-control" style="width: auto; min-width: 140px;" onchange="this.form.submit()">
+                    <option value="" {% if not selected_department %}selected{% endif %}>All Departments</option>
+                    {% for d in departments %}
+                        <option value="{{ d.id }}" {% if selected_department == d.id %}selected{% endif %}>{{ d.name }} ({{ d.code }})</option>
+                    {% endfor %}
+                </select>
+
+                <label for="spec_filter_select" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500; white-space: nowrap;">Speciality:</label>
+                <select name="speciality_id" id="spec_filter_select" class="form-control" style="width: auto; min-width: 140px;" onchange="this.form.submit()">
+                    <option value="" {% if not selected_speciality %}selected{% endif %}>All Specialities</option>
+                    {% for s in specialities %}
+                        <option value="{{ s.id }}" {% if selected_speciality == s.id %}selected{% endif %}>{{ s.name }} ({{ s.department_code }})</option>
+                    {% endfor %}
+                </select>
+
+                <label for="status_filter_select" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500; white-space: nowrap;">Status:</label>
+                <select name="status" id="status_filter_select" class="form-control" style="width: auto; min-width: 110px;" onchange="this.form.submit()">
+                    <option value="all" {% if status_filter == 'all' or not status_filter %}selected{% endif %}>All Status</option>
+                    <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+                    <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+
+                <button type="submit" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Search</button>
+                {% if search_query or selected_department or selected_speciality or status_filter != 'all' %}
+                    <a href="/admin/doctors/" class="btn btn-outline" style="padding: 0.5rem 0.8rem; font-size: 0.85rem;">Clear</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Doctors Table -->
+    <div style="overflow-x: auto;">
+        <table class="table" style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="border-bottom: 2px solid var(--border-color); text-align: left; background: #f8fafc;">
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">PRACTITIONER</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">CREDENTIALS</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">AFFILIATION &amp; SPECIALITIES</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">FEE &amp; MODALITY</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted);">STATUS</th>
+                    <th style="padding: 0.75rem 1rem; font-size: 0.85rem; color: var(--text-muted); text-align: right;">ACTIONS</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for doc in doctors %}
+                <tr style="border-bottom: 1px solid var(--border-color); vertical-align: middle;">
+                    <td style="padding: 0.85rem 1rem;">
+                        <div style="font-weight: 600; color: var(--secondary);">
+                            Dr. {{ doc.username }}
+                        </div>
+                        <div style="font-size: 0.8rem; color: var(--text-main);">{{ doc.email }}</div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted);">{{ doc.phone|default:"No phone recorded" }}</div>
+                    </td>
+                    <td style="padding: 0.85rem 1rem;">
+                        <div style="font-family: monospace; font-size: 0.85rem; font-weight: 600; color: #0369a1;">{{ doc.license_number }}</div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">{{ doc.qualifications|default:"Qualifications unrecorded" }}</div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted);">{{ doc.years_of_experience }} years experience</div>
+                    </td>
+                    <td style="padding: 0.85rem 1rem;">
+                        <div style="margin-bottom: 0.25rem;">
+                            {% if doc.department_name %}
+                                <span style="font-weight: 600; color: var(--secondary);">{{ doc.department_name }}</span>
+                                <span style="font-size: 0.75rem; color: var(--text-muted);">({{ doc.department_code }})</span>
+                            {% else %}
+                                <span style="color: #94a3b8; font-style: italic;">Unassigned Department</span>
+                            {% endif %}
+                        </div>
+                        <div style="display: flex; gap: 0.25rem; flex-wrap: wrap;">
+                            {% for spec in doc.specialities %}
+                                <span style="font-size: 0.7rem; background: #e0f2fe; color: #0284c7; padding: 0.15rem 0.45rem; border-radius: 4px;" title="Department: {{ spec.department_code }}">
+                                    {{ spec.name }}{% if spec.is_primary %} <strong>(Primary)</strong>{% endif %}
+                                </span>
+                            {% empty %}
+                                <span style="font-size: 0.75rem; color: #94a3b8;">No specialities assigned</span>
+                            {% endfor %}
+                        </div>
+                    </td>
+                    <td style="padding: 0.85rem 1rem;">
+                        <div style="font-weight: 600; color: var(--secondary); font-size: 0.95rem;">${{ doc.consultation_fee|floatformat:2 }}</div>
+                        <div>
+                            {% if doc.is_available_for_telehealth %}
+                                <span style="font-size: 0.75rem; color: #0284c7; font-weight: 500;">Telehealth Ready</span>
+                            {% else %}
+                                <span style="font-size: 0.75rem; color: #64748b;">In-Clinic Only</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td style="padding: 0.85rem 1rem;">
+                        <div>
+                            {% if doc.is_active %}
+                                <span style="font-size: 0.75rem; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600;">Active</span>
+                            {% else %}
+                                <span style="font-size: 0.75rem; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600;">Inactive</span>
+                            {% endif %}
+                        </div>
+                        {% if not doc.is_active %}
+                            <div style="font-size: 0.7rem; color: #dc2626; margin-top: 0.2rem;">Booking Blocked</div>
+                        {% endif %}
+                    </td>
+                    <td style="padding: 0.85rem 1rem; text-align: right;">
+                        <div style="display: flex; gap: 0.4rem; justify-content: flex-end; align-items: center;">
+                            <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;"
+                                onclick="openEditDoctorModal({{ doc.id }}, '{{ doc.username|escapejs }}', '{{ doc.email|escapejs }}', '{{ doc.phone|default:''|escapejs }}', '{{ doc.license_number|escapejs }}', '{{ doc.department_id|default:'' }}', '{{ doc.consultation_fee }}', '{{ doc.qualifications|default:''|escapejs }}', {{ doc.years_of_experience }}, '{{ doc.bio|default:''|escapejs }}', {{ doc.is_available_for_telehealth|yesno:'true,false' }}, {{ doc.is_active|yesno:'true,false' }}, {{ doc.primary_speciality_id|default:'null' }}, [{% for s in doc.specialities %}{{ s.id }}{% if not forloop.last %},{% endif %}{% endfor %}])">
+                                Edit
+                            </button>
+                            {% if doc.is_active %}
+                                <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem; color: #dc2626; border-color: #fca5a5;"
+                                    onclick="openToggleDoctorStatusModal({{ doc.id }}, '{{ doc.username|escapejs }}', false)">
+                                    Deactivate
+                                </button>
+                            {% else %}
+                                <button type="button" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem; color: #16a34a; border-color: #86efac;"
+                                    onclick="openToggleDoctorStatusModal({{ doc.id }}, '{{ doc.username|escapejs }}', true)">
+                                    Activate
+                                </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" style="padding: 2.5rem; text-align: center; color: var(--text-muted);">
+                        <div style="font-size: 1.2rem; margin-bottom: 0.5rem;">No doctor records found</div>
+                        <div style="font-size: 0.85rem;">Adjust search filters or register a new doctor account.</div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: REGISTER DOCTOR                                                    -->
+<!-- ========================================================================= -->
+<div id="createDoctorModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 640px; width: 90%; max-height: 90vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.15);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <h3 style="font-size: 1.2rem; color: var(--secondary); margin: 0;">Register New Doctor Account</h3>
+            <button type="button" onclick="closeCreateDoctorModal()" style="background: none; border: none; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/doctors/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_doctor">
+            <input type="hidden" name="current_q" value="{{ search_query }}">
+            <input type="hidden" name="current_dept" value="{{ selected_department }}">
+            <input type="hidden" name="current_spec" value="{{ selected_speciality }}">
+            <input type="hidden" name="current_status" value="{{ status_filter }}">
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="doc_username" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Username *</label>
+                    <input type="text" id="doc_username" name="username" class="form-control" required placeholder="e.g. dr_watson">
+                </div>
+                <div>
+                    <label for="doc_email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Email Address *</label>
+                    <input type="email" id="doc_email" name="email" class="form-control" required placeholder="watson@mediconnect.org">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="doc_password" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Temporary Password *</label>
+                    <input type="password" id="doc_password" name="password" class="form-control" required placeholder="Min. 8 characters" minlength="8">
+                </div>
+                <div>
+                    <label for="doc_phone" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Phone Number</label>
+                    <input type="text" id="doc_phone" name="phone" class="form-control" placeholder="+1-555-0199">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="doc_license" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Medical License Number *</label>
+                    <input type="text" id="doc_license" name="license_number" class="form-control" required placeholder="e.g. MD-123456">
+                </div>
+                <div>
+                    <label for="doc_department" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Department *</label>
+                    <select id="doc_department" name="department_id" class="form-control" required>
+                        <option value="">-- Select Active Department --</option>
+                        {% for d in active_departments %}
+                            <option value="{{ d.id }}">{{ d.name }} ({{ d.code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Clinical Specialities</label>
+                <div style="max-height: 140px; overflow-y: auto; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;">
+                    {% for s in active_specialities %}
+                        <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; cursor: pointer;">
+                            <input type="checkbox" name="speciality_ids" value="{{ s.id }}" class="form-check-input">
+                            <span>{{ s.name }} ({{ s.department_code }})</span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="doc_primary_spec" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Primary Speciality</label>
+                    <select id="doc_primary_spec" name="primary_speciality_id" class="form-control">
+                        <option value="">-- Select Primary (Optional) --</option>
+                        {% for s in active_specialities %}
+                            <option value="{{ s.id }}">{{ s.name }} ({{ s.department_code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="doc_fee" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Consultation Fee ($)</label>
+                    <input type="number" id="doc_fee" name="consultation_fee" class="form-control" step="0.01" min="0" value="100.00">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="doc_qualifications" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Qualifications</label>
+                    <input type="text" id="doc_qualifications" name="qualifications" class="form-control" placeholder="e.g. MBBS, MD, FACC">
+                </div>
+                <div>
+                    <label for="doc_experience" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Years of Experience</label>
+                    <input type="number" id="doc_experience" name="years_of_experience" class="form-control" min="0" value="5">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="doc_bio" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Clinical Biography</label>
+                <textarea id="doc_bio" name="bio" class="form-control" rows="2" placeholder="Clinical expertise, clinical interests, and patient care philosophy..."></textarea>
+            </div>
+
+            <div style="display: flex; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                    <input type="checkbox" name="is_available_for_telehealth" value="true" checked class="form-check-input">
+                    <span>Available for Telehealth</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                    <input type="checkbox" name="is_active" value="true" checked class="form-check-input">
+                    <span>Active Practitioner</span>
+                </label>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                <button type="button" class="btn btn-outline" onclick="closeCreateDoctorModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Register Doctor</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: EDIT DOCTOR                                                        -->
+<!-- ========================================================================= -->
+<div id="editDoctorModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 640px; width: 90%; max-height: 90vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.15);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <h3 style="font-size: 1.2rem; color: var(--secondary); margin: 0;">Edit Doctor: Dr. <span id="edit_doc_display_username"></span></h3>
+            <button type="button" onclick="closeEditDoctorModal()" style="background: none; border: none; font-size: 1.5rem; line-height: 1; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/doctors/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="edit_doctor">
+            <input type="hidden" id="edit_doc_id" name="doctor_id" value="">
+            <input type="hidden" name="current_q" value="{{ search_query }}">
+            <input type="hidden" name="current_dept" value="{{ selected_department }}">
+            <input type="hidden" name="current_spec" value="{{ selected_speciality }}">
+            <input type="hidden" name="current_status" value="{{ status_filter }}">
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="edit_doc_email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Email Address *</label>
+                    <input type="email" id="edit_doc_email" name="email" class="form-control" required>
+                </div>
+                <div>
+                    <label for="edit_doc_phone" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Phone Number</label>
+                    <input type="text" id="edit_doc_phone" name="phone" class="form-control">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="edit_doc_license" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Medical License Number *</label>
+                    <input type="text" id="edit_doc_license" name="license_number" class="form-control" required>
+                </div>
+                <div>
+                    <label for="edit_doc_department" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Department</label>
+                    <select id="edit_doc_department" name="department_id" class="form-control">
+                        <option value="">-- Unassigned --</option>
+                        {% for d in departments %}
+                            <option value="{{ d.id }}">{{ d.name }} ({{ d.code }}){% if not d.is_active %} [Inactive]{% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Clinical Specialities</label>
+                <div style="max-height: 140px; overflow-y: auto; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem;">
+                    {% for s in specialities %}
+                        <label style="display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; cursor: pointer;">
+                            <input type="checkbox" id="edit_doc_spec_{{ s.id }}" name="speciality_ids" value="{{ s.id }}" class="form-check-input edit-spec-check">
+                            <span>{{ s.name }} ({{ s.department_code }})</span>
+                        </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="edit_doc_primary_spec" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Primary Speciality</label>
+                    <select id="edit_doc_primary_spec" name="primary_speciality_id" class="form-control">
+                        <option value="">-- Select Primary (Optional) --</option>
+                        {% for s in specialities %}
+                            <option value="{{ s.id }}">{{ s.name }} ({{ s.department_code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label for="edit_doc_fee" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Consultation Fee ($)</label>
+                    <input type="number" id="edit_doc_fee" name="consultation_fee" class="form-control" step="0.01" min="0">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="edit_doc_qualifications" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Qualifications</label>
+                    <input type="text" id="edit_doc_qualifications" name="qualifications" class="form-control">
+                </div>
+                <div>
+                    <label for="edit_doc_experience" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Years of Experience</label>
+                    <input type="number" id="edit_doc_experience" name="years_of_experience" class="form-control" min="0">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="edit_doc_bio" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem;">Clinical Biography</label>
+                <textarea id="edit_doc_bio" name="bio" class="form-control" rows="2"></textarea>
+            </div>
+
+            <div style="display: flex; gap: 1.5rem; margin-bottom: 1.5rem;">
+                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                    <input type="checkbox" id="edit_doc_telehealth" name="is_available_for_telehealth" value="true" class="form-check-input">
+                    <span>Available for Telehealth</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+                    <input type="checkbox" id="edit_doc_is_active" name="is_active" value="true" class="form-check-input">
+                    <span>Active Status</span>
+                </label>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                <button type="button" class="btn btn-outline" onclick="closeEditDoctorModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: TOGGLE DOCTOR STATUS (DEACTIVATE / ACTIVATE)                       -->
+<!-- ========================================================================= -->
+<div id="toggleDoctorStatusModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 480px; width: 90%; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.15);">
+        <h3 id="toggle_doc_modal_title" style="font-size: 1.2rem; color: var(--secondary); margin-top: 0; margin-bottom: 0.75rem;">Confirm Status Change</h3>
+        <p id="toggle_doc_modal_body" style="font-size: 0.9rem; color: var(--text-main); margin-bottom: 1rem;">
+            Are you sure you want to change the status of this doctor account?
+        </p>
+
+        <div id="toggle_doc_modal_warning" style="background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 0.75rem; border-radius: var(--radius-sm); font-size: 0.8rem; margin-bottom: 1.25rem;">
+            <strong>Booking Eligibility &amp; Clinical Safety:</strong> Deactivating this doctor prevents new appointments and disables booking slot generation. All historical appointments, consultations, prescriptions, and medical notes are permanently preserved.
+        </div>
+
+        <form method="POST" action="/admin/doctors/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="toggle_doctor_status">
+            <input type="hidden" id="toggle_doc_id" name="doctor_id" value="">
+            <input type="hidden" id="toggle_doc_target_status" name="target_status" value="">
+            <input type="hidden" name="current_q" value="{{ search_query }}">
+            <input type="hidden" name="current_dept" value="{{ selected_department }}">
+            <input type="hidden" name="current_spec" value="{{ selected_speciality }}">
+            <input type="hidden" name="current_status" value="{{ status_filter }}">
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-outline" onclick="closeToggleDoctorStatusModal()">Cancel</button>
+                <button type="submit" id="toggle_doc_submit_btn" class="btn btn-primary">Confirm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openCreateDoctorModal() {
+    document.getElementById('createDoctorModal').style.display = 'flex';
+}
+function closeCreateDoctorModal() {
+    document.getElementById('createDoctorModal').style.display = 'none';
+}
+
+function openEditDoctorModal(docId, username, email, phone, license, deptId, fee, qualifications, exp, bio, telehealth, isActive, primarySpecId, specIds) {
+    document.getElementById('edit_doc_id').value = docId;
+    document.getElementById('edit_doc_display_username').innerText = username;
+    document.getElementById('edit_doc_email').value = email;
+    document.getElementById('edit_doc_phone').value = phone;
+    document.getElementById('edit_doc_license').value = license;
+    document.getElementById('edit_doc_department').value = deptId || '';
+    document.getElementById('edit_doc_fee').value = fee;
+    document.getElementById('edit_doc_qualifications').value = qualifications;
+    document.getElementById('edit_doc_experience').value = exp;
+    document.getElementById('edit_doc_bio').value = bio;
+    document.getElementById('edit_doc_telehealth').checked = telehealth;
+    document.getElementById('edit_doc_is_active').checked = isActive;
+    document.getElementById('edit_doc_primary_spec').value = primarySpecId || '';
+
+    // Clear and check specialities
+    document.querySelectorAll('.edit-spec-check').forEach(function(el) {
+        var val = parseInt(el.value, 10);
+        el.checked = specIds.indexOf(val) !== -1;
+    });
+
+    document.getElementById('editDoctorModal').style.display = 'flex';
+}
+function closeEditDoctorModal() {
+    document.getElementById('editDoctorModal').style.display = 'none';
+}
+
+function openToggleDoctorStatusModal(docId, username, targetStatus) {
+    document.getElementById('toggle_doc_id').value = docId;
+    document.getElementById('toggle_doc_target_status').value = targetStatus;
+    var title = targetStatus ? 'Activate Doctor Account' : 'Deactivate Doctor Account';
+    var body = targetStatus ?
+        'Are you sure you want to activate Dr. <strong>' + username + '</strong>? The doctor will become eligible for new patient bookings and dynamic slot generation.' :
+        'Are you sure you want to deactivate Dr. <strong>' + username + '</strong>? New patient appointments will be blocked immediately.';
+
+    document.getElementById('toggle_doc_modal_title').innerText = title;
+    document.getElementById('toggle_doc_modal_body').innerHTML = body;
+
+    var btn = document.getElementById('toggle_doc_submit_btn');
+    if (targetStatus) {
+        btn.innerText = 'Activate Doctor';
+        btn.style.background = '#16a34a';
+        btn.style.borderColor = '#16a34a';
+        document.getElementById('toggle_doc_modal_warning').style.display = 'none';
+    } else {
+        btn.innerText = 'Deactivate Doctor';
+        btn.style.background = '#dc2626';
+        btn.style.borderColor = '#dc2626';
+        document.getElementById('toggle_doc_modal_warning').style.display = 'block';
+    }
+
+    document.getElementById('toggleDoctorStatusModal').style.display = 'flex';
+}
+function closeToggleDoctorStatusModal() {
+    document.getElementById('toggleDoctorStatusModal').style.display = 'none';
+}
+
+// Close modals when clicking outside
+window.onclick = function(event) {
+    var cModal = document.getElementById('createDoctorModal');
+    var eModal = document.getElementById('editDoctorModal');
+    var tModal = document.getElementById('toggleDoctorStatusModal');
+    if (event.target == cModal) cModal.style.display = 'none';
+    if (event.target == eModal) eModal.style.display = 'none';
+    if (event.target == tModal) tModal.style.display = 'none';
+};
+</script>
+{% endblock %}
+

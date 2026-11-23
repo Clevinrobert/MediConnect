@@ -1,0 +1,240 @@
+{% extends "auth/base_auth.html" %}
+{% load static %}
+
+{% block title %}Hospital Administrator Sign In | MediConnect Governance{% endblock %}
+
+{% block content %}
+<div class="auth-split-wrapper">
+    <!-- Left Hero & Branding Section (Executive Administration) -->
+    <div class="auth-brand-pane">
+        <div class="auth-brand-content">
+            <!-- Brand Logo -->
+            <a href="/" class="auth-brand-logo" title="Back to MediConnect">
+                <span class="auth-brand-icon">+</span>
+                <span class="auth-brand-name">Medi<span class="auth-brand-highlight">Connect</span></span>
+            </a>
+
+            <!-- Tagline Badge -->
+            <div class="auth-tagline-badge">
+                <span class="pulse-dot"></span>
+                <span>Hospital Operations &amp; Executive Governance</span>
+            </div>
+
+            <!-- Hero Headline & Description -->
+            <div>
+                <h1 class="auth-hero-heading">
+                    Hospital Governance &amp; Executive Hub.
+                </h1>
+                <p class="auth-hero-lead">
+                    Centralized administrative operations console for managing clinical capacity, physician credentials, outpatient appointment rosters, and compliance audit logs.
+                </p>
+            </div>
+
+            <!-- Feature Overview -->
+            <div class="auth-feature-list">
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Facility Capacity &amp; Shift Schedules</h4>
+                        <p>Configure departmental shifts, weekly doctor availability, and outpatient scheduling slots.</p>
+                    </div>
+                </div>
+
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Institutional Analytics &amp; Reporting</h4>
+                        <p>Monitor patient throughput, departmental metrics, and export compliance reports in CSV and PDF.</p>
+                    </div>
+                </div>
+
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Security &amp; Role-Based Access Control</h4>
+                        <p>Authoritative RBAC matrix governance, audit logging, and clinician credential provisioning.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Brand Footer with Trust Badges -->
+            <div class="auth-brand-footer">
+                <div class="auth-uptime-indicator">
+                    <span class="uptime-dot"></span>
+                    <span>Executive Security Perimeter &bull; Multi-Tenant RBAC Active</span>
+                </div>
+                <div class="auth-security-badges">
+                    <span class="badge-pill">HIPAA Certified</span>
+                    <span class="badge-pill">Clinical Audit Logs</span>
+                    <span class="badge-pill">MySQL 8.0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Authentication Form Pane -->
+    <div class="auth-form-pane">
+        <div class="auth-form-card">
+            <!-- Mobile Brand Header -->
+            <div class="auth-mobile-header">
+                <a href="/" class="auth-brand-logo">
+                    <span class="auth-brand-icon">+</span>
+                    <span class="auth-brand-name">Medi<span class="auth-brand-highlight">Connect</span></span>
+                </a>
+                <span class="auth-mobile-tag" style="background: #F5F3FF; color: #7C3AED;">Admin Portal</span>
+            </div>
+
+            <!-- Header -->
+            <div class="auth-card-header">
+                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                    <span class="role-badge badge-admin" style="font-size: 11px;">Hospital Administrator</span>
+                    <span style="color: var(--text-muted); font-size: 12px;">&bull;</span>
+                    <span style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">Executive Access</span>
+                </div>
+                <h2 class="auth-card-title">Administrator Portal</h2>
+                <p class="auth-card-subtitle">
+                    Enter your master administrative credentials to access facility governance and clinical oversight.
+                </p>
+            </div>
+
+            <!-- Alert / Flash Messages -->
+            {% if messages %}
+                <div class="auth-messages">
+                    {% for message in messages %}
+                        <div class="auth-alert auth-alert-{{ message.tags }}">
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <!-- Admin Login Form -->
+            <form method="POST" action="/admin-login/" class="auth-form" id="adminLoginForm">
+                {% csrf_token %}
+                
+                {% if request.GET.next %}
+                    <input type="hidden" name="next" value="{{ request.GET.next }}">
+                {% endif %}
+
+                <!-- Username or Email Field -->
+                <div class="form-group">
+                    <label for="username" class="form-label">Administrator Username or Email</label>
+                    <input 
+                        type="text" 
+                        id="username" 
+                        name="username" 
+                        class="form-control" 
+                        placeholder="e.g. admin or admin@mediconnect.org" 
+                        value="{{ username|default:'' }}"
+                        required 
+                        autofocus
+                    >
+                    <div class="form-help-hint">
+                        Only verified accounts with ADMIN authority can access this workstation.
+                    </div>
+                </div>
+
+                <!-- Password Field -->
+                <div class="form-group">
+                    <div class="password-label-row">
+                        <label for="password" class="form-label" style="margin-bottom: 0;">Password</label>
+                        <button type="button" class="auth-help-trigger" onclick="toggleHelpModal(true)">
+                            Credentials Help
+                        </button>
+                    </div>
+                    <div style="position: relative;">
+                        <input 
+                            type="password" 
+                            id="password" 
+                            name="password" 
+                            class="form-control" 
+                            placeholder="Enter administrative password" 
+                            style="padding-right: 4.5rem;"
+                            required
+                        >
+                        <button type="button" class="password-text-toggle" id="togglePasswordBtn" aria-label="Toggle password visibility">
+                            Show
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" class="btn btn-primary btn-block auth-btn-submit" id="submitBtn">
+                    <span>Sign In as Administrator</span>
+                    <span class="btn-arrow-icon">&rarr;</span>
+                </button>
+            </form>
+
+            <!-- Card Bottom Return Link -->
+            <div class="auth-card-footer">
+                <div style="background: #F8FAFC; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between; font-size: 13px;">
+                    <span style="color: var(--text-secondary);">Patient or Healthcare Provider?</span>
+                    <a href="/login/" style="color: var(--primary); font-weight: 700; text-decoration: none;">
+                        Patient &amp; Doctor Sign In &rarr;
+                    </a>
+                </div>
+            </div>
+
+            <!-- Public Utility Links >
+            <div class="auth-public-nav">
+                <a href="/login/" class="public-nav-link">Patient &amp; Doctor Portal</a>
+                <span class="nav-sep">&bull;</span>
+                <a href="/doctors/" class="public-nav-link">Doctor Directory</a>
+                <span class="nav-sep">&bull;</span>
+                <a href="/" class="public-nav-link">Home</a>
+            </div-->
+        </div>
+    </div>
+</div>
+
+<!-- Assistance Modal -->
+<div class="auth-modal-backdrop" id="helpModal" style="display: none;">
+    <div class="auth-modal-box">
+        <div class="auth-modal-header">
+            <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--text-dark);">Administrator Portal Assistance</h3>
+            <button type="button" class="auth-modal-close" onclick="toggleHelpModal(false)">&times;</button>
+        </div>
+        <div class="auth-modal-body">
+            <p style="color: var(--text-secondary); margin-bottom: 1rem; line-height: 1.5; font-size: 13px;">
+                Administrator development credentials for system evaluation:
+            </p>
+            <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 0.85rem 1rem; font-size: 12.5px; line-height: 1.9;">
+                <div><strong>Administrator:</strong> <code>admin</code> / <code>AdminPassword123!</code></div>
+                <div><strong>Email:</strong> <code>admin@mediconnect.org</code></div>
+                <div><strong>Role:</strong> <code>ADMIN</code> (Superuser &amp; Staff)</div>
+            </div>
+            <!--p style="color: var(--text-muted); font-size: 12px; margin-top: 1rem;">
+                Patients and doctors should not sign in through this portal. Please use <a href="/login/" style="color: var(--primary); font-weight: 600;">Patient &amp; Doctor Sign In</a>.
+            </p-->
+        </div>
+        <div class="auth-modal-footer">
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleHelpModal(false)">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    const togglePasswordBtn = document.getElementById('togglePasswordBtn');
+    const passwordInput = document.getElementById('password');
+
+    if (togglePasswordBtn && passwordInput) {
+        togglePasswordBtn.addEventListener('click', function() {
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                togglePasswordBtn.textContent = 'Hide';
+            } else {
+                passwordInput.type = 'password';
+                togglePasswordBtn.textContent = 'Show';
+            }
+        });
+    }
+
+    window.toggleHelpModal = function(show) {
+        const modal = document.getElementById('helpModal');
+        if (modal) {
+            modal.style.display = show ? 'flex' : 'none';
+        }
+    };
+})();
+</script>
+{% endblock %}

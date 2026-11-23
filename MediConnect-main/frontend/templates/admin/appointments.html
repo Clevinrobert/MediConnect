@@ -1,0 +1,632 @@
+{% extends "base.html" %}
+
+{% block title %}Hospital Appointment Oversight | MediConnect Admin{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <!-- Page Header & Quick Navigation -->
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 1.25rem;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                <h1 class="card-title" style="margin: 0;">Hospital Appointment Oversight &amp; Administration</h1>
+            </div>
+            <p class="card-subtitle" style="margin: 0;">Centralized master schedule monitoring, administrative slot rescheduling, triage confirmation, and attendance oversight.</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <a href="/admin/dashboard/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">&larr; Admin Hub</a>
+            <a href="/admin/doctors/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Doctors</a>
+            <a href="/admin/schedules/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Schedules</a>
+            <a href="/admin/users/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Users</a>
+        </div>
+    </div>
+
+    <!-- Live Operational Statistics Ribbon -->
+    <div style="padding: 1.25rem 0 1.5rem 0; border-bottom: 1px solid var(--border-color);">
+        <div class="dashboard-grid" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem;">
+            <div class="stat-card" style="padding: 0.85rem 1rem;">
+                <div>
+                    <div class="stat-val" style="font-size: 1.4rem;">{{ kpis.total_appointments }}</div>
+                    <div class="stat-label" style="font-size: 0.75rem;">Total Hospital Volume</div>
+                </div>
+            </div>
+
+            <div class="stat-card" style="padding: 0.85rem 1rem;">
+                <div>
+                    <div class="stat-val" style="font-size: 1.4rem;">{{ kpis.today_appointments }}</div>
+                    <div class="stat-label" style="font-size: 0.75rem;">Today's Encounters</div>
+                </div>
+            </div>
+
+            <div class="stat-card" style="padding: 0.85rem 1rem;">
+                <div>
+                    <div class="stat-val" style="font-size: 1.4rem;">{{ kpis.upcoming_appointments }}</div>
+                    <div class="stat-label" style="font-size: 0.75rem;">Upcoming Active</div>
+                </div>
+            </div>
+
+            <div class="stat-card" style="padding: 0.85rem 1rem;">
+                <div>
+                    <div class="stat-val" style="font-size: 1.4rem;">{{ kpis.pending_appointments }}</div>
+                    <div class="stat-label" style="font-size: 0.75rem;">Pending Triage</div>
+                </div>
+            </div>
+
+            <div class="stat-card" style="padding: 0.85rem 1rem;">
+                <div>
+                    <div class="stat-val" style="font-size: 1.4rem;">{{ kpis.completed_appointments }}</div>
+                    <div class="stat-label" style="font-size: 0.75rem;">Completed Visits</div>
+                </div>
+            </div>
+
+            <div class="stat-card" style="padding: 0.85rem 1rem;">
+                <div>
+                    <div class="stat-val" style="font-size: 1.4rem;">{{ kpis.cancelled_appointments }}</div>
+                    <div class="stat-label" style="font-size: 0.75rem;">Cancelled ({{ kpis.cancellation_rate_percentage }}%)</div>
+                </div>
+            </div>
+
+            <div class="stat-card" style="padding: 0.85rem 1rem;">
+                <div>
+                    <div class="stat-val" style="font-size: 1.4rem;">{{ kpis.no_show_appointments }}</div>
+                    <div class="stat-label" style="font-size: 0.75rem;">No-Shows</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Multi-Criteria Search & Filter Form -->
+    <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem; margin: 1.5rem 0;">
+        <form method="GET" action="/admin/appointments/" style="display: flex; flex-direction: column; gap: 1rem;">
+            <!-- Row 1: Search, Department, Doctor, Status, Type -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Search Patient / Doctor</label>
+                    <input type="text" name="q" value="{{ q }}" placeholder="Username, email, license..." class="form-control" style="width: 100%; padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Department</label>
+                    <select name="department_id" class="form-control" style="width: 100%; padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+                        <option value="">-- All Departments --</option>
+                        {% for d in departments %}
+                            <option value="{{ d.id }}" {% if selected_department_id == d.id|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Attending Doctor</label>
+                    <select name="doctor_id" class="form-control" style="width: 100%; padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+                        <option value="">-- All Doctors --</option>
+                        {% for doc in doctors %}
+                            <option value="{{ doc.id }}" {% if selected_doctor_id == doc.id|stringformat:"s" %}selected{% endif %}>Dr. {{ doc.username }} ({{ doc.department_name|default:"General" }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Status</label>
+                    <select name="status" class="form-control" style="width: 100%; padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+                        <option value="">-- All Statuses --</option>
+                        <option value="CONFIRMED" {% if selected_status == "CONFIRMED" %}selected{% endif %}>Confirmed</option>
+                        <option value="PENDING" {% if selected_status == "PENDING" %}selected{% endif %}>Pending</option>
+                        <option value="IN_PROGRESS" {% if selected_status == "IN_PROGRESS" %}selected{% endif %}>In Progress</option>
+                        <option value="COMPLETED" {% if selected_status == "COMPLETED" %}selected{% endif %}>Completed</option>
+                        <option value="CANCELLED" {% if selected_status == "CANCELLED" %}selected{% endif %}>Cancelled</option>
+                        <option value="NO_SHOW" {% if selected_status == "NO_SHOW" %}selected{% endif %}>No Show</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Type</label>
+                    <select name="type" class="form-control" style="width: 100%; padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+                        <option value="">-- All Types --</option>
+                        <option value="IN_PERSON" {% if selected_type == "IN_PERSON" %}selected{% endif %}>In-Person Consultation</option>
+                        <option value="TELEHEALTH" {% if selected_type == "TELEHEALTH" %}selected{% endif %}>Telehealth Video Call</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Row 2: Date Filters & Action Buttons -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 0.75rem;">
+                <div style="display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap;">
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Date Preset</label>
+                        <select name="preset" class="form-control" style="padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+                            <option value="">-- Custom Range --</option>
+                            <option value="today" {% if selected_preset == "today" %}selected{% endif %}>Today Only</option>
+                            <option value="upcoming" {% if selected_preset == "upcoming" %}selected{% endif %}>Upcoming Scheduled</option>
+                            <option value="past" {% if selected_preset == "past" %}selected{% endif %}>Past Appointments</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">From Date</label>
+                        <input type="date" name="date_from" value="{{ date_from }}" class="form-control" style="padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+                    </div>
+
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">To Date</label>
+                        <input type="date" name="date_to" value="{{ date_to }}" class="form-control" style="padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                    <button type="submit" class="btn btn-primary" style="padding: 0.45rem 1rem; font-size: 0.85rem;">Apply Filters</button>
+                    <a href="/admin/appointments/" class="btn btn-outline" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;">Reset</a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Master Appointment Table -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+        <div style="font-size: 0.9rem; color: var(--text-muted);">
+            Showing <strong>{{ appointments|length }}</strong> of <strong>{{ total }}</strong> matching appointments (Page {{ page }} of {{ total_pages }}):
+        </div>
+        <div style="font-size: 0.8rem; color: var(--text-muted); background: var(--bg-body); padding: 0.25rem 0.6rem; border-radius: 4px; border: 1px solid var(--border-color);">
+            Clinical Privacy: Diagnostic &amp; Prescription payloads are masked
+        </div>
+    </div>
+
+    <div style="overflow-x: auto; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); margin-bottom: 1.5rem;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem;">
+            <thead>
+                <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                    <th style="padding: 0.75rem 1rem;">ID</th>
+                    <th style="padding: 0.75rem 1rem;">Schedule</th>
+                    <th style="padding: 0.75rem 1rem;">Patient</th>
+                    <th style="padding: 0.75rem 1rem;">Doctor</th>
+                    <th style="padding: 0.75rem 1rem;">Department</th>
+                    <th style="padding: 0.75rem 1rem;">Type</th>
+                    <th style="padding: 0.75rem 1rem;">Status</th>
+                    <th style="padding: 0.75rem 1rem; text-align: right;">Administrative Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for apt in appointments %}
+                    <tr style="border-bottom: 1px solid var(--border-color);"
+                        data-apt-id="{{ apt.id }}"
+                        data-patient-name="{{ apt.patient_name }}"
+                        data-patient-email="{{ apt.patient_email }}"
+                        data-doctor-name="{{ apt.doctor_name }}"
+                        data-doctor-id="{{ apt.doctor_id }}"
+                        data-doctor-license="{{ apt.doctor_license }}"
+                        data-dept="{{ apt.department_name }}"
+                        data-date="{{ apt.appointment_date }}"
+                        data-start="{{ apt.start_time }}"
+                        data-end="{{ apt.end_time }}"
+                        data-type="{{ apt.appointment_type }}"
+                        data-status="{{ apt.status }}"
+                        data-created="{{ apt.created_at|default:'' }}"
+                        data-reason="{{ apt.cancellation_reason|default:'' }}"
+                        data-cancelled-by="{{ apt.cancelled_by|default:'' }}"
+                        data-cancelled-at="{{ apt.cancelled_at|default:'' }}">
+
+                        <!-- ID -->
+                        <td style="padding: 0.75rem 1rem; font-family: monospace; font-weight: 600; color: var(--secondary);">
+                            #{{ apt.id }}
+                        </td>
+
+                        <!-- Date & Time -->
+                        <td style="padding: 0.75rem 1rem; white-space: nowrap;">
+                            <strong>{{ apt.appointment_date }}</strong><br>
+                            <small style="color: var(--text-muted); font-family: monospace;">{{ apt.start_time }} &ndash; {{ apt.end_time }}</small>
+                        </td>
+
+                        <!-- Patient -->
+                        <td style="padding: 0.75rem 1rem;">
+                            <strong>{{ apt.patient_name }}</strong><br>
+                            <small style="color: var(--text-muted);">{{ apt.patient_email }}</small>
+                        </td>
+
+                        <!-- Doctor -->
+                        <td style="padding: 0.75rem 1rem;">
+                            <strong>{{ apt.doctor_name }}</strong><br>
+                            <small style="color: var(--text-muted); font-family: monospace;">{{ apt.doctor_license }}</small>
+                        </td>
+
+                        <!-- Department -->
+                        <td style="padding: 0.75rem 1rem;">
+                            <span style="background: #f1f5f9; color: #334155; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 4px; font-weight: 600;">
+                                {{ apt.department_name }}
+                            </span>
+                        </td>
+
+                        <!-- Type -->
+                        <td style="padding: 0.75rem 1rem; white-space: nowrap;">
+                            {% if apt.appointment_type == "TELEHEALTH" %}
+                                <span style="color: #7c3aed; font-weight: 600;">Telehealth</span>
+                            {% else %}
+                                <span style="color: #0284c7; font-weight: 600;">In-Person</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Status Badge -->
+                        <td style="padding: 0.75rem 1rem;">
+                            {% if apt.status == "CONFIRMED" %}
+                                <span class="role-badge badge-confirmed">Confirmed</span>
+                            {% elif apt.status == "COMPLETED" %}
+                                <span class="role-badge badge-completed">Completed</span>
+                            {% elif apt.status == "CANCELLED" %}
+                                <span class="role-badge badge-cancelled">Cancelled</span>
+                            {% elif apt.status == "IN_PROGRESS" %}
+                                <span class="role-badge badge-in-progress">In Progress</span>
+                            {% elif apt.status == "NO_SHOW" %}
+                                <span style="background: #f1f5f9; color: #475569; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">No Show</span>
+                            {% else %}
+                                <span class="role-badge badge-pending">{{ apt.status }}</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Actions -->
+                        <td style="padding: 0.75rem 1rem; text-align: right; white-space: nowrap;">
+                            <!-- Inspect Details Button -->
+                            <button type="button" class="btn btn-outline btn-detail-trigger" data-apt-id="{{ apt.id }}" style="padding: 0.25rem 0.55rem; font-size: 0.75rem; margin-right: 0.25rem;">
+                                Details
+                            </button>
+
+                            <!-- Confirm Action (for PENDING only) -->
+                            {% if apt.status == "PENDING" %}
+                                <form method="POST" action="/admin/appointments/?{{ base_query_string }}" style="display: inline;" onsubmit="return confirm('Confirm appointment #{{ apt.id }}?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="confirm">
+                                    <input type="hidden" name="appointment_id" value="{{ apt.id }}">
+                                    <button type="submit" class="btn btn-primary" style="padding: 0.25rem 0.55rem; font-size: 0.75rem; margin-right: 0.25rem; background: #059669; border-color: #059669;">
+                                        Confirm
+                                    </button>
+                                </form>
+                            {% endif %}
+
+                            <!-- Reschedule Action (for active appointments) -->
+                            {% if apt.status == "CONFIRMED" or apt.status == "PENDING" %}
+                                <button type="button" class="btn btn-outline btn-reschedule-trigger"
+                                        data-apt-id="{{ apt.id }}"
+                                        data-date="{{ apt.appointment_date }}"
+                                        data-start="{{ apt.start_time }}"
+                                        data-end="{{ apt.end_time }}"
+                                        data-doc-id="{{ apt.doctor_id }}"
+                                        data-doc-name="{{ apt.doctor_name }}"
+                                        style="padding: 0.25rem 0.55rem; font-size: 0.75rem; margin-right: 0.25rem;">
+                                    Reschedule
+                                </button>
+                            {% endif %}
+
+                            <!-- Cancel Action (for active appointments) -->
+                            {% if apt.status == "CONFIRMED" or apt.status == "PENDING" %}
+                                <button type="button" class="btn btn-outline btn-cancel-trigger"
+                                        data-apt-id="{{ apt.id }}"
+                                        data-patient="{{ apt.patient_name }}"
+                                        data-date="{{ apt.appointment_date }}"
+                                        style="padding: 0.25rem 0.55rem; font-size: 0.75rem; color: #dc2626; border-color: #fca5a5; margin-right: 0.25rem;">
+                                    Cancel
+                                </button>
+                            {% endif %}
+
+                            <!-- Mark No-Show Action (for CONFIRMED appointments where date <= today) -->
+                            {% if apt.status == "CONFIRMED" and apt.appointment_date <= today_str %}
+                                <form method="POST" action="/admin/appointments/?{{ base_query_string }}" style="display: inline;" onsubmit="return confirm('Mark appointment #{{ apt.id }} as NO-SHOW?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="no_show">
+                                    <input type="hidden" name="appointment_id" value="{{ apt.id }}">
+                                    <button type="submit" class="btn btn-outline" style="padding: 0.25rem 0.55rem; font-size: 0.75rem; color: #64748b; border-color: #cbd5e1;">
+                                        No-Show
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="8" style="text-align: center; padding: 3rem 1rem; color: var(--text-muted);">
+                            <div style="font-weight: 600; font-size: 1rem; color: var(--secondary);">No Appointments Matching Query</div>
+                            <div style="font-size: 0.85rem; margin-top: 0.25rem;">Try adjusting search terms, department filters, or date range settings.</div>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination Controls -->
+    {% if total_pages > 1 %}
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--border-color);">
+            <div style="font-size: 0.85rem; color: var(--text-muted);">
+                Showing page <strong>{{ page }}</strong> of <strong>{{ total_pages }}</strong> (Total: {{ total }} appointments)
+            </div>
+
+            <div style="display: flex; gap: 0.35rem; align-items: center;">
+                {% if page > 1 %}
+                    <a href="?{{ base_query_string }}&page=1" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;">&laquo; First</a>
+                    <a href="?{{ base_query_string }}&page={{ page|add:'-1' }}" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;">&lsaquo; Prev</a>
+                {% endif %}
+
+                <span style="padding: 0.35rem 0.75rem; font-size: 0.85rem; font-weight: 600; background: var(--bg-body); border-radius: 4px; border: 1px solid var(--border-color);">
+                    Page {{ page }}
+                </span>
+
+                {% if page < total_pages %}
+                    <a href="?{{ base_query_string }}&page={{ page|add:'1' }}" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;">Next &rsaquo;</a>
+                    <a href="?{{ base_query_string }}&page={{ total_pages }}" class="btn btn-outline" style="padding: 0.35rem 0.7rem; font-size: 0.8rem;">Last &raquo;</a>
+                {% endif %}
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<!-- ========================================================================= -->
+<!-- Modal 1: Appointment Details Inspection (Masked Clinical Privacy)        -->
+<!-- ========================================================================= -->
+<div id="modalDetail" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 650px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 1.75rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
+            <h3 style="margin: 0; font-size: 1.2rem; color: var(--secondary); display: flex; align-items: center; gap: 0.5rem;">
+                
+                <span>Appointment Details <span id="detailAptId"></span></span>
+            </h3>
+            <button type="button" onclick="closeModal('modalDetail')" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <div id="detailLoading" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+            Loading operational logistics...
+        </div>
+
+        <div id="detailBody" style="display: none;">
+            <!-- Section A: Logistics Grid -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; background: var(--bg-body); padding: 1rem; border-radius: 6px; font-size: 0.875rem;">
+                <div>
+                    <span style="color: var(--text-muted); font-size: 0.75rem; display: block;">Scheduled Date &amp; Time</span>
+                    <strong id="detailDateTime"></strong>
+                </div>
+                <div>
+                    <span style="color: var(--text-muted); font-size: 0.75rem; display: block;">Consultation Type</span>
+                    <strong id="detailType"></strong>
+                </div>
+                <div>
+                    <span style="color: var(--text-muted); font-size: 0.75rem; display: block;">Current Status</span>
+                    <span id="detailStatusBadge"></span>
+                </div>
+                <div>
+                    <span style="color: var(--text-muted); font-size: 0.75rem; display: block;">Department</span>
+                    <strong id="detailDepartment"></strong>
+                </div>
+            </div>
+
+            <!-- Section B: Patient & Doctor Cards -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem; font-size: 0.875rem;">
+                <div style="border: 1px solid var(--border-color); border-radius: 6px; padding: 0.85rem;">
+                    <div style="font-weight: 600; color: var(--secondary); margin-bottom: 0.35rem; font-size: 0.8rem; text-transform: uppercase;">Patient Demographics</div>
+                    <div><strong id="detailPatientName"></strong></div>
+                    <div style="color: var(--text-muted); font-size: 0.8rem;" id="detailPatientEmail"></div>
+                    <div style="margin-top: 0.35rem; font-size: 0.8rem;">
+                        Emergency Contact: <strong id="detailEmergencyContact"></strong>
+                    </div>
+                </div>
+
+                <div style="border: 1px solid var(--border-color); border-radius: 6px; padding: 0.85rem;">
+                    <div style="font-weight: 600; color: var(--secondary); margin-bottom: 0.35rem; font-size: 0.8rem; text-transform: uppercase;">Attending Doctor</div>
+                    <div><strong id="detailDoctorName"></strong></div>
+                    <div style="color: var(--text-muted); font-size: 0.8rem;" id="detailDoctorLicense"></div>
+                    <div style="margin-top: 0.35rem; font-size: 0.8rem;">
+                        Speciality: <strong id="detailDoctorSpeciality"></strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cancellation Metadata (if applicable) -->
+            <div id="detailCancellationBox" style="display: none; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 0.85rem; margin-bottom: 1.25rem; font-size: 0.85rem;">
+                <div style="font-weight: 600; color: #dc2626; margin-bottom: 0.25rem;">Cancellation Audit</div>
+                <div>Reason: <strong id="detailCancellationReason"></strong></div>
+                <div style="font-size: 0.75rem; color: #7f1d1d; margin-top: 0.25rem;" id="detailCancelledMeta"></div>
+            </div>
+
+            <!-- Audit Trail -->
+            <div style="margin-bottom: 1.25rem;">
+                <h4 style="font-size: 0.85rem; text-transform: uppercase; color: var(--secondary); margin-bottom: 0.5rem;">Audit Activity History</h4>
+                <div id="detailAuditTrail" style="max-height: 140px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 4px; padding: 0.5rem; font-size: 0.8rem; background: white;">
+                </div>
+            </div>
+
+            <!-- Clinical Privacy Disclaimer -->
+            <div style="background: #f8fafc; border-left: 3px solid #0284c7; padding: 0.65rem 0.85rem; border-radius: 4px; font-size: 0.775rem; color: #475569;">
+                <strong>Healthcare Privacy Notice:</strong> Consultation clinical notes, symptom details, diagnoses, and digital prescriptions are strictly restricted to treating medical providers.
+            </div>
+        </div>
+
+        <div style="margin-top: 1.25rem; text-align: right;">
+            <button type="button" onclick="closeModal('modalDetail')" class="btn btn-outline" style="padding: 0.4rem 1rem;">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- Modal 2: Administrative Reschedule Dialog                                 -->
+<!-- ========================================================================= -->
+<div id="modalReschedule" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 480px; width: 100%; padding: 1.75rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
+            <h3 style="margin: 0; font-size: 1.15rem; color: var(--secondary);">Reschedule Appointment <span id="rescheduleAptIdTitle"></span></h3>
+            <button type="button" onclick="closeModal('modalReschedule')" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/appointments/?{{ base_query_string }}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reschedule">
+            <input type="hidden" name="appointment_id" id="rescheduleAptId">
+
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">New Appointment Date</label>
+                <input type="date" name="new_date" id="rescheduleDate" min="{{ today_str }}" required class="form-control" style="width: 100%; padding: 0.5rem;">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Start Time</label>
+                    <input type="time" name="new_start_time" id="rescheduleStartTime" required class="form-control" style="width: 100%; padding: 0.5rem;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">End Time</label>
+                    <input type="time" name="new_end_time" id="rescheduleEndTime" required class="form-control" style="width: 100%; padding: 0.5rem;">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">Reassign Attending Doctor (Optional)</label>
+                <select name="new_doctor_id" id="rescheduleDoctorId" class="form-control" style="width: 100%; padding: 0.5rem;">
+                    {% for doc in doctors %}
+                        <option value="{{ doc.id }}">Dr. {{ doc.username }} ({{ doc.department_name|default:"General" }})</option>
+                    {% endfor %}
+                </select>
+                <small style="color: var(--text-muted); font-size: 0.75rem;">Leave on current doctor to retain provider, or select a new active doctor in the same clinical service.</small>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+                <button type="button" onclick="closeModal('modalReschedule')" class="btn btn-outline" style="padding: 0.45rem 1rem;">Cancel</button>
+                <button type="submit" class="btn btn-primary" style="padding: 0.45rem 1.25rem;">Confirm Reschedule</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- Modal 3: Administrative Cancellation Dialog                               -->
+<!-- ========================================================================= -->
+<div id="modalCancel" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: white; border-radius: var(--radius-sm); max-width: 450px; width: 100%; padding: 1.75rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
+            <h3 style="margin: 0; font-size: 1.15rem; color: #dc2626;">Cancel Appointment <span id="cancelAptIdTitle"></span></h3>
+            <button type="button" onclick="closeModal('modalCancel')" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/appointments/?{{ base_query_string }}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="cancel">
+            <input type="hidden" name="appointment_id" id="cancelAptId">
+
+            <p style="font-size: 0.875rem; color: var(--text-muted); margin-bottom: 1rem;">
+                Cancelling this booking will immediately release the time slot on the attending doctor's schedule and audit the cancellation reason.
+            </p>
+
+            <div style="margin-bottom: 1.25rem;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--secondary);">
+                    Mandatory Cancellation Reason:
+                </label>
+                <textarea name="reason" required placeholder="e.g. Patient requested cancellation by phone, Doctor unavailable due to surgery..." rows="3" class="form-control" style="width: 100%; padding: 0.5rem; font-size: 0.85rem;"></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+                <button type="button" onclick="closeModal('modalCancel')" class="btn btn-outline" style="padding: 0.45rem 1rem;">Keep Booking</button>
+                <button type="submit" class="btn btn-primary" style="padding: 0.45rem 1.25rem; background: #dc2626; border-color: #dc2626;">Yes, Cancel Appointment</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Vanilla JS Modal Controller -->
+<script>
+function openModal(id) {
+    var m = document.getElementById(id);
+    if (m) m.style.display = 'flex';
+}
+function closeModal(id) {
+    var m = document.getElementById(id);
+    if (m) m.style.display = 'none';
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // 1. Detail Modal Handler
+    document.querySelectorAll('.btn-detail-trigger').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var aptId = this.getAttribute('data-apt-id');
+            document.getElementById('detailAptId').textContent = '#' + aptId;
+            document.getElementById('detailLoading').style.display = 'block';
+            document.getElementById('detailBody').style.display = 'none';
+            openModal('modalDetail');
+
+            fetch('/admin/appointments/' + aptId + '/detail/')
+                .then(function(resp) { return resp.json(); })
+                .then(function(data) {
+                    document.getElementById('detailLoading').style.display = 'none';
+                    document.getElementById('detailBody').style.display = 'block';
+
+                    document.getElementById('detailDateTime').textContent = data.appointment_date + ' (' + data.start_time + ' - ' + data.end_time + ')';
+                    document.getElementById('detailType').textContent = data.appointment_type === 'TELEHEALTH' ? 'Telehealth' : 'In-Person';
+                    document.getElementById('detailDepartment').textContent = data.department_name || 'General';
+
+                    var badgeColor = '#059669';
+                    if (data.status === 'CANCELLED') badgeColor = '#dc2626';
+                    else if (data.status === 'PENDING') badgeColor = '#d97706';
+                    else if (data.status === 'COMPLETED') badgeColor = '#2563eb';
+                    document.getElementById('detailStatusBadge').innerHTML = '<span style="font-weight:600; color:' + badgeColor + ';">' + data.status + '</span>';
+
+                    document.getElementById('detailPatientName').textContent = data.patient_name || 'Unknown';
+                    document.getElementById('detailPatientEmail').textContent = data.patient_email || '';
+                    document.getElementById('detailEmergencyContact').textContent = data.patient_emergency_contact || 'None Listed';
+
+                    document.getElementById('detailDoctorName').textContent = data.doctor_name || 'Unknown';
+                    document.getElementById('detailDoctorLicense').textContent = data.doctor_license || '';
+                    document.getElementById('detailDoctorSpeciality').textContent = data.doctor_primary_speciality || 'General Medicine';
+
+                    var cBox = document.getElementById('detailCancellationBox');
+                    if (data.status === 'CANCELLED' && data.cancellation_reason) {
+                        cBox.style.display = 'block';
+                        document.getElementById('detailCancellationReason').textContent = data.cancellation_reason;
+                        document.getElementById('detailCancelledMeta').textContent = 'Cancelled by: ' + (data.cancelled_by || 'Unknown') + ' on ' + (data.cancelled_at || 'N/A');
+                    } else {
+                        cBox.style.display = 'none';
+                    }
+
+                    var trail = document.getElementById('detailAuditTrail');
+                    if (data.audit_history && data.audit_history.length > 0) {
+                        var html = '<ul style="margin:0; padding-left:1.25rem;">';
+                        data.audit_history.forEach(function(item) {
+                            html += '<li style="margin-bottom:0.25rem;"><strong>' + item.action + '</strong> by ' + item.actor_username + ' (' + item.actor_role + ') at ' + item.timestamp + '</li>';
+                        });
+                        html += '</ul>';
+                        trail.innerHTML = html;
+                    } else {
+                        trail.innerHTML = '<span style="color:var(--text-muted);">No audit events logged yet.</span>';
+                    }
+                })
+                .catch(function(err) {
+                    document.getElementById('detailLoading').textContent = 'Failed to load details: ' + err;
+                });
+        });
+    });
+
+    // 2. Reschedule Modal Trigger
+    document.querySelectorAll('.btn-reschedule-trigger').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var aptId = this.getAttribute('data-apt-id');
+            var aptDate = this.getAttribute('data-date');
+            var startTime = this.getAttribute('data-start');
+            var endTime = this.getAttribute('data-end');
+            var docId = this.getAttribute('data-doc-id');
+
+            document.getElementById('rescheduleAptIdTitle').textContent = '#' + aptId;
+            document.getElementById('rescheduleAptId').value = aptId;
+            document.getElementById('rescheduleDate').value = aptDate;
+            document.getElementById('rescheduleStartTime').value = startTime;
+            document.getElementById('rescheduleEndTime').value = endTime;
+
+            var docSelect = document.getElementById('rescheduleDoctorId');
+            if (docSelect && docId) {
+                docSelect.value = docId;
+            }
+
+            openModal('modalReschedule');
+        });
+    });
+
+    // 3. Cancel Modal Trigger
+    document.querySelectorAll('.btn-cancel-trigger').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var aptId = this.getAttribute('data-apt-id');
+            document.getElementById('cancelAptIdTitle').textContent = '#' + aptId;
+            document.getElementById('cancelAptId').value = aptId;
+            openModal('modalCancel');
+        });
+    });
+});
+</script>
+{% endblock %}

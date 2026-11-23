@@ -1,0 +1,267 @@
+{% extends "auth/base_auth.html" %}
+{% load static %}
+
+{% block title %}Create Patient Account | MediConnect Healthcare{% endblock %}
+
+{% block content %}
+<div class="auth-split-wrapper">
+    <!-- Left Hero & Branding Section (Clean & Minimal) -->
+    <div class="auth-brand-pane">
+        <div class="auth-brand-content">
+            <!-- Brand Logo -->
+            <a href="/" class="auth-brand-logo" title="Back to MediConnect">
+                <span class="auth-brand-icon">+</span>
+                <span class="auth-brand-name">Medi<span class="auth-brand-highlight">Connect</span></span>
+            </a>
+
+            <!-- Tagline Badge -->
+            <div class="auth-tagline-badge">
+                <span class="pulse-dot"></span>
+                <span>Patient Telehealth &amp; Clinical Records</span>
+            </div>
+
+            <!-- Heading & Lead -->
+            <div>
+                <h1 class="auth-hero-heading">
+                    Empowering Your Personal Health Journey.
+                </h1>
+                <p class="auth-hero-lead">
+                    Create your verified patient account to schedule consultations with world-class specialists, manage your diagnostic history, and receive electronic prescriptions in seconds.
+                </p>
+            </div>
+
+            <!-- Minimal Highlights -->
+            <div class="auth-feature-list">
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Direct Specialist Scheduling</h4>
+                        <p>Browse doctor specialties, view live availability calendars, and book visits directly.</p>
+                    </div>
+                </div>
+
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Digital Prescriptions</h4>
+                        <p>Receive electronic prescriptions with verified dosage instructions and physician signatures.</p>
+                    </div>
+                </div>
+
+                <div class="auth-feature-card">
+                    <div class="auth-feature-text">
+                        <h4>Encrypted Health Records</h4>
+                        <p>End-to-end encrypted medical history accessible exclusively to you and your physicians.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Staff Notice Footer -->
+            <div class="auth-brand-footer">
+                <div class="auth-staff-box">
+                    <div>
+                        <strong>Medical Personnel Notice</strong>
+                        <div style="font-size: 11.5px; opacity: 0.85; margin-top: 2px;">
+                            Doctor, receptionist, and admin accounts are provisioned exclusively by Hospital Administration. Self-registration is restricted to Patients.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Registration Form Pane -->
+    <div class="auth-form-pane">
+        <div class="auth-form-card auth-register-card">
+            <!-- Mobile Brand Header -->
+            <div class="auth-mobile-header">
+                <a href="/" class="auth-brand-logo">
+                    <span class="auth-brand-icon">+</span>
+                    <span class="auth-brand-name">Medi<span class="auth-brand-highlight">Connect</span></span>
+                </a>
+                <span class="auth-mobile-tag">Patient Registration</span>
+            </div>
+
+            <!-- Header -->
+            <div class="auth-card-header">
+                <h2 class="auth-card-title">Create Patient Account</h2>
+                <p class="auth-card-subtitle">
+                    Register for telehealth appointments, virtual consultations, and electronic records.
+                </p>
+            </div>
+
+            <!-- Messages / Flash Alerts -->
+            {% if messages %}
+                <div class="auth-messages">
+                    {% for message in messages %}
+                        <div class="auth-alert auth-alert-{{ message.tags }}">
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <!-- Registration Form (Clean standard inputs, no overlapping icons) -->
+            <form method="POST" action="/register/" class="auth-form" id="registerForm">
+                {% csrf_token %}
+
+                <!-- Username Field -->
+                <div class="form-group">
+                    <label for="username" class="form-label">Username <span class="required-star">*</span></label>
+                    <input 
+                        type="text" 
+                        id="username" 
+                        name="username" 
+                        class="form-control" 
+                        placeholder="e.g. sarah_connor" 
+                        value="{{ username|default:'' }}"
+                        required 
+                        autofocus
+                    >
+                    <div class="form-help-hint">3–30 characters: letters, numbers, hyphens, or underscores.</div>
+                </div>
+
+                <!-- Email Address Field -->
+                <div class="form-group">
+                    <label for="email" class="form-label">Email Address <span class="required-star">*</span></label>
+                    <input 
+                        type="email" 
+                        id="email" 
+                        name="email" 
+                        class="form-control" 
+                        placeholder="patient@example.com" 
+                        value="{{ email|default:'' }}"
+                        required
+                    >
+                    <div class="form-help-hint">Appointment confirmations and notifications are sent here.</div>
+                </div>
+
+                <!-- Phone Number Field (Optional) -->
+                <div class="form-group">
+                    <label for="phone" class="form-label">Phone Number <span class="optional-tag">(Optional)</span></label>
+                    <input 
+                        type="tel" 
+                        id="phone" 
+                        name="phone" 
+                        class="form-control" 
+                        placeholder="+1 (555) 234-5678" 
+                        value="{{ phone|default:'' }}"
+                    >
+                </div>
+
+                <!-- Password Row -->
+                <div class="form-row-grid">
+                    <div class="form-group">
+                        <label for="password" class="form-label">Password <span class="required-star">*</span></label>
+                        <div style="position: relative;">
+                            <input 
+                                type="password" 
+                                id="password" 
+                                name="password" 
+                                class="form-control" 
+                                placeholder="Create password" 
+                                style="padding-right: 4.5rem;"
+                                required
+                            >
+                            <button type="button" class="password-text-toggle" id="toggleRegPassword">
+                                Show
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="confirm_password" class="form-label">Confirm Password <span class="required-star">*</span></label>
+                        <div style="position: relative;">
+                            <input 
+                                type="password" 
+                                id="confirm_password" 
+                                name="confirm_password" 
+                                class="form-control" 
+                                placeholder="Re-enter password" 
+                                style="padding-right: 4.5rem;"
+                                required
+                            >
+                            <button type="button" class="password-text-toggle" id="toggleConfirmPassword">
+                                Show
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Password Requirements Helper -->
+                <div class="password-rules-box">
+                    <span class="rules-title">Password must contain:</span>
+                    <ul class="rules-list">
+                        <li id="rule-length">At least 8 characters</li>
+                        <li id="rule-case">Uppercase and lowercase letters</li>
+                        <li id="rule-num">At least one number (0–9)</li>
+                    </ul>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" class="btn btn-primary btn-block auth-btn-submit" style="margin-top: 1.25rem;">
+                    <span>Create Patient Account</span>
+                    <span class="btn-arrow-icon">&rarr;</span>
+                </button>
+            </form>
+
+            <!-- Card Bottom Sign-In Prompt -->
+            <div class="auth-card-footer">
+                <div class="auth-register-banner">
+                    <span>Already registered?</span>
+                    <a href="/login/" class="auth-action-link">Sign In to Existing Account &rarr;</a>
+                </div>
+            </div>
+
+            <!-- Public Navigation Links -->
+            <div class="auth-public-nav">
+                <a href="/doctors/" class="public-nav-link">Doctor Directory</a>
+                <span class="nav-sep">&bull;</span>
+                <a href="/" class="public-nav-link">Hospital Home</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    function setupToggle(btnId, inputId) {
+        const btn = document.getElementById(btnId);
+        const input = document.getElementById(inputId);
+        if (btn && input) {
+            btn.addEventListener('click', function() {
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    btn.textContent = 'Hide';
+                } else {
+                    input.type = 'password';
+                    btn.textContent = 'Show';
+                }
+            });
+        }
+    }
+
+    setupToggle('toggleRegPassword', 'password');
+    setupToggle('toggleConfirmPassword', 'confirm_password');
+
+    const pwInput = document.getElementById('password');
+    const ruleLength = document.getElementById('rule-length');
+    const ruleCase = document.getElementById('rule-case');
+    const ruleNum = document.getElementById('rule-num');
+
+    if (pwInput) {
+        pwInput.addEventListener('input', function() {
+            const val = pwInput.value;
+            if (val.length >= 8) ruleLength.classList.add('valid');
+            else ruleLength.classList.remove('valid');
+
+            if (/[a-z]/.test(val) && /[A-Z]/.test(val)) ruleCase.classList.add('valid');
+            else ruleCase.classList.remove('valid');
+
+            if (/[0-9]/.test(val)) ruleNum.classList.add('valid');
+            else ruleNum.classList.remove('valid');
+        });
+    }
+})();
+</script>
+{% endblock %}

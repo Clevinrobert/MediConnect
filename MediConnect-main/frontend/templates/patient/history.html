@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}My Medical Records &amp; Clinical History | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">My Medical Records &amp; Consultation History</h1>
+            <p class="card-subtitle">
+                Confidential clinical history for <strong>{{ user.username }}</strong> &bull; Patient ID: <strong>#{{ profile.id }}</strong>
+            </p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <a href="/patient/prescriptions/" class="btn btn-outline" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">My Prescriptions</a>
+            <a href="/patient/appointments/book/" class="btn btn-primary" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">+ Book Visit</a>
+            <a href="/patient/dashboard/" class="btn btn-outline" style="padding: 0.45rem 0.8rem; font-size: 0.85rem;">Portal Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Confidential Privacy Notice -->
+    <div style="background: var(--primary-subtle); border: 1px solid var(--border-color); border-left: 4px solid var(--primary); border-radius: var(--radius-sm); padding: 1rem 1.25rem; margin-bottom: 2rem; font-size: 0.875rem;">
+        <strong style="color: var(--secondary);">Verified Clinical Records:</strong>
+        <span style="color: var(--text-muted); margin-left: 0.35rem;">
+            This portal only displays finalized, doctor-completed consultations. In-progress clinical notes and pending drafts are sealed until completion by the treating physician.
+        </span>
+    </div>
+
+    <!-- Consultations List -->
+    <div style="margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+            <h2 style="font-size: 1.2rem; color: var(--secondary); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+                
+                <span>Completed Consultations ({{ total_consultations }})</span>
+            </h2>
+            <span style="font-size: 0.85rem; color: var(--text-muted);">Sorted newest first</span>
+        </div>
+
+        {% if consultations %}
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+                {% for c in consultations %}
+                    <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); border-top: 4px solid #059669; padding: 1.5rem; box-shadow: var(--shadow-sm);">
+                        <!-- Header: Date, Doctor, Dept, Status -->
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+                            <div>
+                                <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">
+                                    Encounter on {{ c.started_at|slice:":10" }}
+                                </span>
+                                <h3 style="font-size: 1.25rem; color: var(--secondary); margin: 0.2rem 0;">
+                                    {{ c.doctor_name }}
+                                </h3>
+                                <span style="font-size: 0.85rem; color: var(--primary); font-weight: 600;">
+                                    Department of {{ c.department_name }}
+                                </span>
+                            </div>
+
+                            <div style="text-align: right;">
+                                <span class="role-badge badge-doctor" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">
+                                    Completed Encounter
+                                </span>
+                                {% if c.completed_at %}
+                                    <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+                                        Finalized: {{ c.completed_at|slice:":10" }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <!-- Clinical Content Grid -->
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem; margin-bottom: 1rem; font-size: 0.9rem;">
+                            <div>
+                                <strong style="color: var(--secondary); display: block; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 0.25rem;">
+                                    Chief Complaint / Symptoms
+                                </strong>
+                                <p style="margin: 0; color: var(--text-main); line-height: 1.4;">
+                                    {{ c.chief_complaint|default:"Routine consultation visit." }}
+                                </p>
+                            </div>
+
+                            <div>
+                                <strong style="color: #047857; display: block; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 0.25rem;">
+                                    Clinical Diagnosis
+                                </strong>
+                                <p style="margin: 0; font-weight: 600; color: #065f46; line-height: 1.4;">
+                                    {{ c.diagnosis|default:"Clinical assessment documented." }}
+                                </p>
+                            </div>
+
+                            {% if c.treatment_plan %}
+                                <div style="grid-column: 1 / -1; border-top: 1px dashed var(--border-color); padding-top: 0.75rem;">
+                                    <strong style="color: var(--secondary); display: block; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 0.25rem;">
+                                        Treatment Plan &amp; Recommendations
+                                    </strong>
+                                    <p style="margin: 0; color: var(--text-main); line-height: 1.5; white-space: pre-wrap;">{{ c.treatment_plan }}</p>
+                                </div>
+                            {% endif %}
+
+                            {% if c.examination_notes %}
+                                <div style="grid-column: 1 / -1; border-top: 1px dashed var(--border-color); padding-top: 0.75rem;">
+                                    <strong style="color: var(--text-muted); display: block; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 0.25rem;">
+                                        Physical Examination Notes
+                                    </strong>
+                                    <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem; line-height: 1.4; white-space: pre-wrap;">{{ c.examination_notes }}</p>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Amendments Display (if any) -->
+                        {% if c.amendments %}
+                            <div style="background: #f5f3ff; border: 1px solid #ddd6fe; border-left: 4px solid #7c3aed; border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1rem;">
+                                <strong style="color: #5b21b6; font-size: 0.85rem; display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem;">
+                                    
+                                    <span>Clinical Amendments / Official Addenda ({{ c.amendments|length }})</span>
+                                </strong>
+                                {% for am in c.amendments %}
+                                    <div style="background: white; border: 1px solid #e9d5ff; border-radius: var(--radius-sm); padding: 0.75rem; margin-bottom: 0.5rem; font-size: 0.85rem;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                                            <span style="font-weight: 700; color: #6d28d9;">Reason: {{ am.reason }}</span>
+                                            <span style="font-size: 0.75rem; color: var(--text-muted);">Recorded: {{ am.created_at|slice:":10" }} &bull; By Dr. {{ am.amended_by_name }}</span>
+                                        </div>
+                                        <div style="color: var(--text-main); line-height: 1.4; white-space: pre-wrap;">{{ am.amendment_note }}</div>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
+                        <!-- Card Action -->
+                        <div style="display: flex; justify-content: flex-end; align-items: center; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
+                            <a href="/patient/consultation/{{ c.id }}/" class="btn btn-outline" style="padding: 0.4rem 1rem; font-size: 0.85rem;">
+                                View Full Clinical Encounter Details &rarr;
+                            </a>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+
+            <!-- Pagination Controls -->
+            {% if total_pages > 1 %}
+                <div style="display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 2rem;">
+                    {% if has_prev %}
+                        <a href="?page={{ prev_page }}" class="btn btn-outline" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">
+                            &larr; Previous Page
+                        </a>
+                    {% endif %}
+
+                    <span style="font-size: 0.9rem; color: var(--text-muted); font-weight: 500;">
+                        Page {{ current_page }} of {{ total_pages }} ({{ total_consultations }} records)
+                    </span>
+
+                    {% if has_next %}
+                        <a href="?page={{ next_page }}" class="btn btn-outline" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">
+                            Next Page &rarr;
+                        </a>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+        {% else %}
+            <!-- Empty State -->
+            <div style="text-align: center; padding: 3rem 1rem; background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+                <h3 style="font-size: 1.2rem; color: var(--secondary); margin-bottom: 0.5rem;">
+                    No Completed Medical Records Yet
+                </h3>
+                <p style="color: var(--text-muted); font-size: 0.925rem; max-width: 480px; margin: 0 auto 1.5rem auto;">
+                    You do not currently have any finalized clinical consultation records. Once your treating physician completes an appointment encounter, your diagnoses, treatment plans, and doctor advice will appear here.
+                </p>
+                <a href="/patient/appointments/book/" class="btn btn-primary" style="padding: 0.6rem 1.25rem;">
+                    + Book a Doctor Consultation
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+

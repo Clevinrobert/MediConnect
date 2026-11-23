@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Patient Detail: {{ patient.username }} | MediConnect Admin{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <!-- Header -->
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 2px solid var(--border-color); padding-bottom: 1.25rem;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                <h1 class="card-title" style="margin: 0;">Patient Profile: {{ patient.username }}</h1>
+            </div>
+            <p class="card-subtitle" style="margin: 0;">Hospital Patient ID: <strong>#{{ patient.id }}</strong> &bull; User ID: <strong>#{{ patient.user_id }}</strong></p>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <a href="/admin/patients/" class="btn btn-outline" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;">&larr; Back to Patients</a>
+            <a href="/admin/appointments/?q={{ patient.username }}" class="btn btn-outline" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;">Patient Appointments</a>
+        </div>
+    </div>
+
+    <!-- Layout: Left Column (Demographics & Edit Form), Right Column (Appointment History & Clinical Privacy) -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem; margin-top: 1.5rem;">
+        <!-- Left Column: Patient Demographic Edit Form -->
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem;">
+            <h2 style="font-size: 1.1rem; color: var(--secondary); margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
+                Demographic & Contact Records
+            </h2>
+
+            <form method="POST" action="/admin/patients/{{ patient.id }}/">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update">
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Username</label>
+                        <input type="text" value="{{ patient.username }}" disabled class="form-control" style="width: 100%; padding: 0.45rem; background: var(--bg-body);">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Email Address</label>
+                        <input type="email" value="{{ patient.email }}" disabled class="form-control" style="width: 100%; padding: 0.45rem; background: var(--bg-body);">
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Phone Number</label>
+                        <input type="text" name="phone" value="{{ patient.phone }}" class="form-control" style="width: 100%; padding: 0.45rem;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Date of Birth</label>
+                        <input type="date" name="date_of_birth" value="{{ patient.date_of_birth|default:'' }}" class="form-control" style="width: 100%; padding: 0.45rem;">
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Gender</label>
+                        <select name="gender" class="form-control" style="width: 100%; padding: 0.45rem;">
+                            <option value="" {% if not patient.gender %}selected{% endif %}>Unspecified</option>
+                            <option value="MALE" {% if patient.gender == 'MALE' %}selected{% endif %}>Male</option>
+                            <option value="FEMALE" {% if patient.gender == 'FEMALE' %}selected{% endif %}>Female</option>
+                            <option value="OTHER" {% if patient.gender == 'OTHER' %}selected{% endif %}>Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Blood Group</label>
+                        <select name="blood_group" class="form-control" style="width: 100%; padding: 0.45rem;">
+                            <option value="UNKNOWN" {% if patient.blood_group == 'UNKNOWN' %}selected{% endif %}>Unknown</option>
+                            <option value="A+" {% if patient.blood_group == 'A+' %}selected{% endif %}>A+</option>
+                            <option value="A-" {% if patient.blood_group == 'A-' %}selected{% endif %}>A-</option>
+                            <option value="B+" {% if patient.blood_group == 'B+' %}selected{% endif %}>B+</option>
+                            <option value="B-" {% if patient.blood_group == 'B-' %}selected{% endif %}>B-</option>
+                            <option value="AB+" {% if patient.blood_group == 'AB+' %}selected{% endif %}>AB+</option>
+                            <option value="AB-" {% if patient.blood_group == 'AB-' %}selected{% endif %}>AB-</option>
+                            <option value="O+" {% if patient.blood_group == 'O+' %}selected{% endif %}>O+</option>
+                            <option value="O-" {% if patient.blood_group == 'O-' %}selected{% endif %}>O-</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Emergency Contact Name</label>
+                        <input type="text" name="emergency_contact_name" value="{{ patient.emergency_contact_name }}" class="form-control" style="width: 100%; padding: 0.45rem;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Emergency Contact Phone</label>
+                        <input type="text" name="emergency_contact_phone" value="{{ patient.emergency_contact_phone }}" class="form-control" style="width: 100%; padding: 0.45rem;">
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 0.75rem;">
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Address</label>
+                    <textarea name="address" rows="2" class="form-control" style="width: 100%; padding: 0.45rem; font-size: 0.85rem;">{{ patient.address }}</textarea>
+                </div>
+
+                <div style="margin-bottom: 1.25rem;">
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem;">Account Status</label>
+                    <select name="is_active" class="form-control" style="width: 100%; padding: 0.45rem;">
+                        <option value="true" {% if patient.is_active %}selected{% endif %}>Active Account</option>
+                        <option value="false" {% if not patient.is_active %}selected{% endif %}>Inactive / Deactivated</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="padding: 0.5rem 1.25rem; width: 100%;">Save Changes</button>
+            </form>
+        </div>
+
+        <!-- Right Column: Appointment History & Healthcare Privacy Notice -->
+        <div>
+            <!-- Healthcare Privacy Boundary Banner -->
+            <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-left: 4px solid #3b82f6; border-radius: var(--radius-sm); padding: 1rem 1.25rem; margin-bottom: 1.5rem; font-size: 0.85rem;">
+                <strong style="color: #1e40af;">Healthcare Privacy &amp; Clinical Information Boundary:</strong>
+                <p style="color: #1e3a8a; margin: 0.35rem 0 0 0;">
+                    Under clinical governance regulations, administrators and receptionists are restricted from viewing private clinical consultation notes, medical examination findings, clinical diagnoses, and electronic prescription medication contents. Those records are strictly restricted to the attending doctor and the patient.
+                </p>
+            </div>
+
+            <!-- Patient Appointment History -->
+            <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
+                    <h2 style="font-size: 1.05rem; color: var(--secondary); margin: 0;">Appointment History ({{ appointments.total }})</h2>
+                    <a href="/admin/appointments/?q={{ patient.username }}" class="btn btn-outline" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">Manage All &rarr;</a>
+                </div>
+
+                {% if appointments.items %}
+                    <ul style="list-style: none; padding: 0; margin: 0;">
+                        {% for apt in appointments.items %}
+                            <li style="padding: 0.75rem 0; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem;">
+                                <div>
+                                    <div style="font-weight: 600; color: var(--secondary);">
+                                        {{ apt.appointment_date }} &bull; {{ apt.start_time }} &ndash; {{ apt.end_time }}
+                                    </div>
+                                    <div style="color: var(--text-muted); font-size: 0.8rem;">
+                                        {{ apt.doctor_name }} ({{ apt.department_name }}) &bull; {{ apt.appointment_type }}
+                                    </div>
+                                </div>
+                                <div>
+                                    {% if apt.status == 'CONFIRMED' %}
+                                        <span style="background: #dcfce7; color: #16a34a; padding: 0.15rem 0.45rem; border-radius: 9999px; font-weight: 600; font-size: 0.75rem;">Confirmed</span>
+                                    {% elif apt.status == 'COMPLETED' %}
+                                        <span style="background: #e0f2fe; color: #0284c7; padding: 0.15rem 0.45rem; border-radius: 9999px; font-weight: 600; font-size: 0.75rem;">Completed</span>
+                                    {% elif apt.status == 'CANCELLED' %}
+                                        <span style="background: #fee2e2; color: #dc2626; padding: 0.15rem 0.45rem; border-radius: 9999px; font-weight: 600; font-size: 0.75rem;">Cancelled</span>
+                                    {% else %}
+                                        <span style="background: #fef3c7; color: #d97706; padding: 0.15rem 0.45rem; border-radius: 9999px; font-weight: 600; font-size: 0.75rem;">{{ apt.status }}</span>
+                                    {% endif %}
+                                </div>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <div style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 1.5rem 0;">
+                        No appointments recorded for this patient.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,778 @@
+{% extends "base.html" %}
+
+{% block title %}Doctor Schedules &amp; Holiday Administration | MediConnect Admin{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 2rem;">
+    <!-- Portal Header -->
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1.25rem;">
+        <div>
+            <h1 class="card-title" style="font-size: 1.6rem; color: var(--secondary); margin-bottom: 0.25rem;">
+                Doctor Schedules &amp; Holiday Administration
+            </h1>
+            <p class="card-subtitle" style="color: var(--text-muted); font-size: 0.95rem;">
+                Centrally manage weekly doctor working shifts, lunch breaks, hospital closures &amp; holidays, and doctor unavailable periods.
+            </p>
+        </div>
+        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+            <a href="/admin/dashboard/" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                &larr; Admin Dashboard
+            </a>
+            <a href="/admin/doctors/" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                Doctors
+            </a>
+            <a href="/admin/departments/" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                Departments
+            </a>
+            {% if active_tab == 'schedules' %}
+                <button type="button" class="btn btn-primary" onclick="openCreateScheduleModal()" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                    + Add Working Shift
+                </button>
+            {% elif active_tab == 'breaks' %}
+                <button type="button" class="btn btn-primary" onclick="openCreateBreakModal()" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                    + Add Scheduled Break
+                </button>
+            {% elif active_tab == 'holidays' %}
+                <button type="button" class="btn btn-primary" onclick="openCreateHolidayModal()" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                    + Declare Holiday / Closure
+                </button>
+            {% elif active_tab == 'unavailability' %}
+                <button type="button" class="btn btn-primary" onclick="openCreateUnavailableModal()" style="padding: 0.5rem 1rem; font-size: 0.875rem;">
+                    + Add Unavailable Period
+                </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Capacity KPI Metric Cards -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin: 1.5rem 0;">
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid var(--primary);">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Weekly Working Shifts</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: var(--secondary); margin-top: 0.25rem;">{{ kpi.total_weekly_shifts }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Active doctor shifts</div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #d97706;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Scheduled Breaks</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: #d97706; margin-top: 0.25rem;">{{ kpi.active_breaks }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Active daily/weekly breaks</div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #be185d;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Upcoming Holidays</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: #be185d; margin-top: 0.25rem;">{{ kpi.upcoming_holidays }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Hospital &amp; doctor days off</div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #b91c1c;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Active Unavailabilities</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: #b91c1c; margin-top: 0.25rem;">{{ kpi.active_unavailabilities }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Declared unavailable blocks</div>
+        </div>
+
+        <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; border-left: 4px solid #15803d;">
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Scheduled Doctors</div>
+            <div style="font-size: 1.8rem; font-weight: 700; color: #15803d; margin-top: 0.25rem;">{{ kpi.active_doctors }}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Active medical staff</div>
+        </div>
+    </div>
+
+    <!-- Tabbed Navigation Bar -->
+    <div style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--border-color); margin-bottom: 1.5rem; flex-wrap: wrap;">
+        <a href="/admin/schedules/?tab=schedules{% if selected_doctor %}&doctor_id={{ selected_doctor }}{% endif %}{% if selected_weekday %}&weekday={{ selected_weekday }}{% endif %}{% if status_filter != 'all' %}&status={{ status_filter }}{% endif %}"
+           class="tab-link"
+           style="padding: 0.75rem 1.25rem; font-weight: 600; font-size: 0.95rem; text-decoration: none; border-bottom: 3px solid {% if active_tab == 'schedules' %}var(--primary){% else %}transparent{% endif %}; color: {% if active_tab == 'schedules' %}var(--primary){% else %}var(--text-muted){% endif %}; margin-bottom: -2px;">
+            Weekly Working Shifts
+        </a>
+        <a href="/admin/schedules/?tab=breaks{% if selected_doctor %}&doctor_id={{ selected_doctor }}{% endif %}{% if selected_weekday %}&weekday={{ selected_weekday }}{% endif %}{% if status_filter != 'all' %}&status={{ status_filter }}{% endif %}"
+           class="tab-link"
+           style="padding: 0.75rem 1.25rem; font-weight: 600; font-size: 0.95rem; text-decoration: none; border-bottom: 3px solid {% if active_tab == 'breaks' %}var(--primary){% else %}transparent{% endif %}; color: {% if active_tab == 'breaks' %}var(--primary){% else %}var(--text-muted){% endif %}; margin-bottom: -2px;">
+            Scheduled Breaks
+        </a>
+        <a href="/admin/schedules/?tab=holidays{% if selected_doctor %}&doctor_id={{ selected_doctor }}{% endif %}"
+           class="tab-link"
+           style="padding: 0.75rem 1.25rem; font-weight: 600; font-size: 0.95rem; text-decoration: none; border-bottom: 3px solid {% if active_tab == 'holidays' %}var(--primary){% else %}transparent{% endif %}; color: {% if active_tab == 'holidays' %}var(--primary){% else %}var(--text-muted){% endif %}; margin-bottom: -2px;">
+            Holidays & Closures
+        </a>
+        <a href="/admin/schedules/?tab=unavailability{% if selected_doctor %}&doctor_id={{ selected_doctor }}{% endif %}"
+           class="tab-link"
+           style="padding: 0.75rem 1.25rem; font-weight: 600; font-size: 0.95rem; text-decoration: none; border-bottom: 3px solid {% if active_tab == 'unavailability' %}var(--primary){% else %}transparent{% endif %}; color: {% if active_tab == 'unavailability' %}var(--primary){% else %}var(--text-muted){% endif %}; margin-bottom: -2px;">
+            Doctor Unavailable Periods
+        </a>
+    </div>
+
+    <!-- Filter Bar -->
+    <div style="background: var(--bg-body); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; margin-bottom: 1.5rem;">
+        <form method="GET" action="/admin/schedules/" style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;">
+            <input type="hidden" name="tab" value="{{ active_tab }}">
+
+            <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+                <label for="doctor_filter_select" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Doctor:</label>
+                <select name="doctor_id" id="doctor_filter_select" class="form-control" style="width: auto; min-width: 220px;" onchange="this.form.submit()">
+                    <option value="" {% if not selected_doctor %}selected{% endif %}>All Doctors</option>
+                    {% for d in doctors %}
+                        <option value="{{ d.id }}" {% if selected_doctor == d.id %}selected{% endif %}>
+                            Dr. {{ d.user.username }} - {{ d.department.name|default:"General" }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                {% if active_tab == 'schedules' or active_tab == 'breaks' %}
+                    <label for="weekday_filter_select" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Weekday:</label>
+                    <select name="weekday" id="weekday_filter_select" class="form-control" style="width: auto; min-width: 140px;" onchange="this.form.submit()">
+                        <option value="" {% if selected_weekday == '' %}selected{% endif %}>All Days</option>
+                        {% for val, name in weekday_choices %}
+                            <option value="{{ val }}" {% if selected_weekday == val %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+
+                    <label for="status_filter_select" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 500;">Status:</label>
+                    <select name="status" id="status_filter_select" class="form-control" style="width: auto; min-width: 120px;" onchange="this.form.submit()">
+                        <option value="all" {% if status_filter == 'all' or not status_filter %}selected{% endif %}>All</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+                    </select>
+                {% endif %}
+
+                <button type="submit" class="btn btn-primary" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">Filter</button>
+                {% if selected_doctor or selected_weekday != '' or status_filter != 'all' %}
+                    <a href="/admin/schedules/?tab={{ active_tab }}" class="btn btn-outline" style="padding: 0.45rem 0.8rem; font-size: 0.85rem;">Reset</a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- TAB 1: SCHEDULES -->
+    {% if active_tab == 'schedules' %}
+        {% if schedules %}
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <thead>
+                        <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                            <th style="padding: 0.75rem 1rem;">Doctor</th>
+                            <th style="padding: 0.75rem 1rem;">Department</th>
+                            <th style="padding: 0.75rem 1rem;">Day of Week</th>
+                            <th style="padding: 0.75rem 1rem;">Working Hours</th>
+                            <th style="padding: 0.75rem 1rem;">Slot Duration</th>
+                            <th style="padding: 0.75rem 1rem;">Effective Range</th>
+                            <th style="padding: 0.75rem 1rem;">Status</th>
+                            <th style="padding: 0.75rem 1rem; text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in schedules %}
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem 1rem; font-weight: 600; color: var(--secondary);">
+                                    {{ s.doctor_name }}
+                                    <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal;">@{{ s.doctor_username }}</div>
+                                </td>
+                                <td style="padding: 0.75rem 1rem; color: var(--text-muted);">
+                                    {{ s.department_name }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; font-weight: 500;">
+                                    {{ s.weekday_name }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    <span style="font-family: monospace; background: var(--bg-body); padding: 0.2rem 0.4rem; border-radius: 4px;">
+                                        {{ s.start_time }} - {{ s.end_time }}
+                                    </span>
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {{ s.slot_duration_minutes }} mins
+                                </td>
+                                <td style="padding: 0.75rem 1rem; font-size: 0.8rem; color: var(--text-muted);">
+                                    {% if s.effective_from or s.effective_until %}
+                                        {{ s.effective_from|default:"Start" }} &rarr; {{ s.effective_until|default:"Ongoing" }}
+                                    {% else %}
+                                        Permanent
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {% if s.is_active %}
+                                        <span class="status-badge" style="background: #dcfce7; color: #15803d; padding: 0.2rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Active</span>
+                                    {% else %}
+                                        <span class="status-badge" style="background: #fee2e2; color: #b91c1c; padding: 0.2rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; text-align: right; white-space: nowrap;">
+									<button
+										type="button"
+										class="btn btn-outline"
+										style="padding: 0.3rem 0.6rem; font-size: 0.8rem;"
+										data-schedule="{{ s|escapejs }}"
+										data-id="{{ s.id }}"
+										onclick="openEditScheduleModal(this.dataset.schedule, this.dataset.id)"
+										id="edit-sched-btn-{{ s.id }}">
+										Edit
+									</button>
+                                    <!--button type="button" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem;"
+                                            onclick='openEditScheduleModal({{ s|safe|json_script:"tmp" }}, {{ s.id }})'
+                                            data-schedule='{{ s|json_script:"s" }}'
+                                            id="edit-sched-btn-{{ s.id }}">
+                                        Edit
+                                    </button-->
+
+                                    <form method="POST" action="/admin/schedules/" style="display: inline-block; margin-left: 0.25rem;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="toggle_schedule_status">
+                                        <input type="hidden" name="tab" value="schedules">
+                                        <input type="hidden" name="schedule_id" value="{{ s.id }}">
+                                        <input type="hidden" name="target_status" value="{% if s.is_active %}false{% else %}true{% endif %}">
+                                        <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+                                        <input type="hidden" name="current_weekday" value="{{ selected_weekday }}">
+                                        <input type="hidden" name="current_status" value="{{ status_filter }}">
+                                        <button type="submit" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; color: {% if s.is_active %}#b91c1c{% else %}#15803d{% endif %};">
+                                            {% if s.is_active %}Deactivate{% else %}Activate{% endif %}
+                                        </button>
+                                    </form>
+
+                                    <form method="POST" action="/admin/schedules/" style="display: inline-block; margin-left: 0.25rem;" onsubmit="return confirm('Permanently delete this working shift? Existing booked appointments will be preserved.');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete_schedule">
+                                        <input type="hidden" name="tab" value="schedules">
+                                        <input type="hidden" name="schedule_id" value="{{ s.id }}">
+                                        <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+                                        <input type="hidden" name="current_weekday" value="{{ selected_weekday }}">
+                                        <input type="hidden" name="current_status" value="{{ status_filter }}">
+                                        <button type="submit" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; color: #dc2626;">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div style="padding: 2.5rem; text-align: center; color: var(--text-muted); background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+                <p style="font-size: 1.1rem; margin-bottom: 0.5rem;">No doctor working schedules found.</p>
+                <p style="font-size: 0.875rem;">Click "Add Working Shift" above to configure doctor weekly availability.</p>
+            </div>
+        {% endif %}
+
+    <!-- TAB 2: BREAKS -->
+    {% elif active_tab == 'breaks' %}
+        {% if breaks %}
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <thead>
+                        <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                            <th style="padding: 0.75rem 1rem;">Doctor</th>
+                            <th style="padding: 0.75rem 1rem;">Department</th>
+                            <th style="padding: 0.75rem 1rem;">Description</th>
+                            <th style="padding: 0.75rem 1rem;">Applicable Day</th>
+                            <th style="padding: 0.75rem 1rem;">Break Window</th>
+                            <th style="padding: 0.75rem 1rem;">Effective Range</th>
+                            <th style="padding: 0.75rem 1rem;">Status</th>
+                            <th style="padding: 0.75rem 1rem; text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in breaks %}
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem 1rem; font-weight: 600; color: var(--secondary);">
+                                    {{ b.doctor_name }}
+                                    <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: normal;">@{{ b.doctor_username }}</div>
+                                </td>
+                                <td style="padding: 0.75rem 1rem; color: var(--text-muted);">
+                                    {{ b.department_name }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; font-weight: 500;">
+                                    {{ b.description }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {{ b.weekday_name }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    <span style="font-family: monospace; background: var(--bg-body); padding: 0.2rem 0.4rem; border-radius: 4px;">
+                                        {{ b.start_time }} - {{ b.end_time }}
+                                    </span>
+                                </td>
+                                <td style="padding: 0.75rem 1rem; font-size: 0.8rem; color: var(--text-muted);">
+                                    {% if b.effective_from or b.effective_until %}
+                                        {{ b.effective_from|default:"Start" }} &rarr; {{ b.effective_until|default:"Ongoing" }}
+                                    {% else %}
+                                        Permanent
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {% if b.is_active %}
+                                        <span class="status-badge" style="background: #dcfce7; color: #15803d; padding: 0.2rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Active</span>
+                                    {% else %}
+                                        <span class="status-badge" style="background: #fee2e2; color: #b91c1c; padding: 0.2rem 0.6rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Inactive</span>
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; text-align: right; white-space: nowrap;">
+                                    <form method="POST" action="/admin/schedules/" style="display: inline-block; margin-left: 0.25rem;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="toggle_break_status">
+                                        <input type="hidden" name="tab" value="breaks">
+                                        <input type="hidden" name="break_id" value="{{ b.id }}">
+                                        <input type="hidden" name="target_status" value="{% if b.is_active %}false{% else %}true{% endif %}">
+                                        <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+                                        <input type="hidden" name="current_weekday" value="{{ selected_weekday }}">
+                                        <input type="hidden" name="current_status" value="{{ status_filter }}">
+                                        <button type="submit" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; color: {% if b.is_active %}#b91c1c{% else %}#15803d{% endif %};">
+                                            {% if b.is_active %}Deactivate{% else %}Activate{% endif %}
+                                        </button>
+                                    </form>
+
+                                    <form method="POST" action="/admin/schedules/" style="display: inline-block; margin-left: 0.25rem;" onsubmit="return confirm('Permanently remove this break?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete_break">
+                                        <input type="hidden" name="tab" value="breaks">
+                                        <input type="hidden" name="break_id" value="{{ b.id }}">
+                                        <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+                                        <input type="hidden" name="current_weekday" value="{{ selected_weekday }}">
+                                        <input type="hidden" name="current_status" value="{{ status_filter }}">
+                                        <button type="submit" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; color: #dc2626;">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div style="padding: 2.5rem; text-align: center; color: var(--text-muted); background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+                <p style="font-size: 1.1rem; margin-bottom: 0.5rem;">No doctor breaks found.</p>
+                <p style="font-size: 0.875rem;">Click "Add Scheduled Break" to configure lunch or duty breaks during working hours.</p>
+            </div>
+        {% endif %}
+
+    <!-- TAB 3: HOLIDAYS -->
+    {% elif active_tab == 'holidays' %}
+        {% if holidays %}
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <thead>
+                        <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                            <th style="padding: 0.75rem 1rem;">Holiday Date</th>
+                            <th style="padding: 0.75rem 1rem;">Doctor / Scope</th>
+                            <th style="padding: 0.75rem 1rem;">Department</th>
+                            <th style="padding: 0.75rem 1rem;">Description</th>
+                            <th style="padding: 0.75rem 1rem; text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for h in holidays %}
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem 1rem; font-weight: 600; font-family: monospace;">
+                                    {{ h.holiday_date }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; font-weight: 500; color: var(--secondary);">
+                                    {{ h.doctor_name }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; color: var(--text-muted);">
+                                    {{ h.department_name }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {{ h.description }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; text-align: right; white-space: nowrap;">
+                                    <form method="POST" action="/admin/schedules/" style="display: inline-block;" onsubmit="return confirm('Remove this holiday date? Doctor will become available on this day according to weekly schedule.');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete_holiday">
+                                        <input type="hidden" name="tab" value="holidays">
+                                        <input type="hidden" name="holiday_id" value="{{ h.id }}">
+                                        <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+                                        <button type="submit" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; color: #dc2626;">
+                                            Remove
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div style="padding: 2.5rem; text-align: center; color: var(--text-muted); background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+                <p style="font-size: 1.1rem; margin-bottom: 0.5rem;">No holidays or facility closures declared.</p>
+                <p style="font-size: 0.875rem;">Click "Declare Holiday / Closure" above to configure a hospital-wide closure or doctor holiday.</p>
+            </div>
+        {% endif %}
+
+    <!-- TAB 4: UNAVAILABILITY -->
+    {% elif active_tab == 'unavailability' %}
+        {% if unavailable_periods %}
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; background: white; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    <thead>
+                        <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                            <th style="padding: 0.75rem 1rem;">Doctor</th>
+                            <th style="padding: 0.75rem 1rem;">Department</th>
+                            <th style="padding: 0.75rem 1rem;">Unavailable Interval</th>
+                            <th style="padding: 0.75rem 1rem;">Reason</th>
+                            <th style="padding: 0.75rem 1rem;">Created By</th>
+                            <th style="padding: 0.75rem 1rem; text-align: right;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in unavailable_periods %}
+                            <tr style="border-bottom: 1px solid var(--border-color);">
+                                <td style="padding: 0.75rem 1rem; font-weight: 600; color: var(--secondary);">
+                                    {{ u.doctor_name }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; color: var(--text-muted);">
+                                    {{ u.department_name }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    <span style="font-family: monospace; background: var(--bg-body); padding: 0.2rem 0.4rem; border-radius: 4px;">
+                                        {{ u.start_datetime|slice:":16" }} &rarr; {{ u.end_datetime|slice:":16" }}
+                                    </span>
+                                </td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    {{ u.reason|default:"Emergency / Off-duty" }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; font-size: 0.8rem; color: var(--text-muted);">
+                                    @{{ u.created_by_name }}
+                                </td>
+                                <td style="padding: 0.75rem 1rem; text-align: right; white-space: nowrap;">
+                                    <form method="POST" action="/admin/schedules/" style="display: inline-block;" onsubmit="return confirm('Remove this unavailable period?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete_unavailable_period">
+                                        <input type="hidden" name="tab" value="unavailability">
+                                        <input type="hidden" name="period_id" value="{{ u.id }}">
+                                        <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+                                        <button type="submit" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.8rem; color: #dc2626;">
+                                            Remove
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div style="padding: 2.5rem; text-align: center; color: var(--text-muted); background: var(--bg-body); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+                <p style="font-size: 1.1rem; margin-bottom: 0.5rem;">No doctor unavailable periods recorded.</p>
+                <p style="font-size: 0.875rem;">Click "Add Unavailable Period" above to block specific date-time intervals for emergency surgery or leave.</p>
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 1: ADD / EDIT WORKING SCHEDULE -->
+<!-- ========================================================================= -->
+<div id="scheduleModal" class="modal-backdrop" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1050; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <h3 id="scheduleModalTitle" style="font-size: 1.2rem; color: var(--secondary); margin: 0;">Add Working Schedule</h3>
+            <button type="button" onclick="closeScheduleModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/schedules/" id="scheduleForm">
+            {% csrf_token %}
+            <input type="hidden" name="action" id="sched_action" value="create_schedule">
+            <input type="hidden" name="tab" value="schedules">
+            <input type="hidden" name="schedule_id" id="sched_id" value="">
+            <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+            <input type="hidden" name="current_weekday" value="{{ selected_weekday }}">
+            <input type="hidden" name="current_status" value="{{ status_filter }}">
+
+            <div style="margin-bottom: 1rem;">
+                <label for="sched_doctor" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Attending Doctor *</label>
+                <select name="doctor_id" id="sched_doctor" class="form-control" required style="width: 100%;">
+                    {% for d in doctors %}
+                        <option value="{{ d.id }}">
+                            Dr. {{ d.user.username }} - {{ d.department.name|default:"General" }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="sched_weekday" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Day of Week *</label>
+                <select name="weekday" id="sched_weekday" class="form-control" required style="width: 100%;">
+                    {% for val, name in weekday_choices %}
+                        <option value="{{ val }}">{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="sched_start_time" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Start Time *</label>
+                    <input type="time" name="start_time" id="sched_start_time" class="form-control" required value="09:00" style="width: 100%;">
+                </div>
+                <div>
+                    <label for="sched_end_time" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">End Time *</label>
+                    <input type="time" name="end_time" id="sched_end_time" class="form-control" required value="17:00" style="width: 100%;">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="sched_duration" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Slot Duration (Minutes) *</label>
+                <input type="number" name="slot_duration_minutes" id="sched_duration" class="form-control" min="5" max="240" value="30" required style="width: 100%;">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="sched_eff_from" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Effective From (Optional)</label>
+                    <input type="date" name="effective_from" id="sched_eff_from" class="form-control" style="width: 100%;">
+                </div>
+                <div>
+                    <label for="sched_eff_until" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Effective Until (Optional)</label>
+                    <input type="date" name="effective_until" id="sched_eff_until" class="form-control" style="width: 100%;">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+                <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; cursor: pointer;">
+                    <input type="checkbox" name="is_active" id="sched_is_active" checked>
+                    <span>Active Schedule Shift (Bookable)</span>
+                </label>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                <button type="button" class="btn btn-outline" onclick="closeScheduleModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="schedSubmitBtn">Save Schedule</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 2: ADD SCHEDULED BREAK -->
+<!-- ========================================================================= -->
+<div id="breakModal" class="modal-backdrop" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1050; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <h3 style="font-size: 1.2rem; color: var(--secondary); margin: 0;">Add Scheduled Break</h3>
+            <button type="button" onclick="closeBreakModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/schedules/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_break">
+            <input type="hidden" name="tab" value="breaks">
+            <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+            <input type="hidden" name="current_weekday" value="{{ selected_weekday }}">
+            <input type="hidden" name="current_status" value="{{ status_filter }}">
+
+            <div style="margin-bottom: 1rem;">
+                <label for="break_doctor" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Attending Doctor *</label>
+                <select name="doctor_id" id="break_doctor" class="form-control" required style="width: 100%;">
+                    {% for d in doctors %}
+                        <option value="{{ d.id }}">
+                            Dr. {{ d.user.username }} - {{ d.department.name|default:"General" }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="break_description" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Break Label / Description *</label>
+                <input type="text" name="description" id="break_description" class="form-control" required value="Lunch Break" style="width: 100%;">
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="break_weekday" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Applicable Day</label>
+                <select name="weekday" id="break_weekday" class="form-control" style="width: 100%;">
+                    <option value="">Daily (All Active Schedule Days)</option>
+                    {% for val, name in weekday_choices %}
+                        <option value="{{ val }}">{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="break_start_time" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Break Start *</label>
+                    <input type="time" name="start_time" id="break_start_time" class="form-control" required value="13:00" style="width: 100%;">
+                </div>
+                <div>
+                    <label for="break_end_time" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Break End *</label>
+                    <input type="time" name="end_time" id="break_end_time" class="form-control" required value="14:00" style="width: 100%;">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="break_eff_from" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Effective From (Optional)</label>
+                    <input type="date" name="effective_from" id="break_eff_from" class="form-control" style="width: 100%;">
+                </div>
+                <div>
+                    <label for="break_eff_until" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Effective Until (Optional)</label>
+                    <input type="date" name="effective_until" id="break_eff_until" class="form-control" style="width: 100%;">
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                <button type="button" class="btn btn-outline" onclick="closeBreakModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Break</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 3: DECLARE HOLIDAY / HOSPITAL CLOSURE -->
+<!-- ========================================================================= -->
+<div id="holidayModal" class="modal-backdrop" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1050; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <h3 style="font-size: 1.2rem; color: var(--secondary); margin: 0;">Declare Holiday / Closure</h3>
+            <button type="button" onclick="closeHolidayModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/schedules/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_holiday">
+            <input type="hidden" name="tab" value="holidays">
+            <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+
+            <div style="margin-bottom: 1rem;">
+                <label for="holiday_doctor" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Scope / Doctor</label>
+                <select name="doctor_id" id="holiday_doctor" class="form-control" style="width: 100%;">
+                    <option value="">-- Hospital-Wide Closure (All Active Doctors) --</option>
+                    {% for d in doctors %}
+                        <option value="{{ d.id }}">
+                            Dr. {{ d.user.username }} - {{ d.department.name|default:"General" }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+                    Leave as Hospital-Wide to atomically close booking slots for all doctors.
+                </p>
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="holiday_date" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Holiday Date *</label>
+                <input type="date" name="holiday_date" id="holiday_date" class="form-control" required style="width: 100%;">
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+                <label for="holiday_description" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Holiday Label / Occasion</label>
+                <input type="text" name="description" id="holiday_description" class="form-control" value="Public Holiday / Facility Closure" style="width: 100%;">
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                <button type="button" class="btn btn-outline" onclick="closeHolidayModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Declare Holiday</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL 4: ADD UNAVAILABLE PERIOD -->
+<!-- ========================================================================= -->
+<div id="unavailableModal" class="modal-backdrop" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1050; align-items: center; justify-content: center;">
+    <div style="background: white; border-radius: var(--radius-sm); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 1.5rem; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <h3 style="font-size: 1.2rem; color: var(--secondary); margin: 0;">Add Doctor Unavailable Period</h3>
+            <button type="button" onclick="closeUnavailableModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" action="/admin/schedules/">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="create_unavailable_period">
+            <input type="hidden" name="tab" value="unavailability">
+            <input type="hidden" name="current_doctor" value="{{ selected_doctor }}">
+
+            <div style="margin-bottom: 1rem;">
+                <label for="unavail_doctor" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Doctor *</label>
+                <select name="doctor_id" id="unavail_doctor" class="form-control" required style="width: 100%;">
+                    {% for d in doctors %}
+                        <option value="{{ d.id }}">
+                            Dr. {{ d.user.username }} - {{ d.department.name|default:"General" }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+                <div>
+                    <label for="unavail_start_dt" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Start Date &amp; Time *</label>
+                    <input type="datetime-local" name="start_datetime" id="unavail_start_dt" class="form-control" required style="width: 100%;">
+                </div>
+                <div>
+                    <label for="unavail_end_dt" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">End Date &amp; Time *</label>
+                    <input type="datetime-local" name="end_datetime" id="unavail_end_dt" class="form-control" required style="width: 100%;">
+                </div>
+            </div>
+
+            <div style="margin-bottom: 1.25rem;">
+                <label for="unavail_reason" style="display: block; font-size: 0.875rem; font-weight: 500; margin-bottom: 0.35rem;">Reason (Optional)</label>
+                <input type="text" name="reason" id="unavail_reason" class="form-control" placeholder="e.g. Emergency Surgery, Clinical Conference" style="width: 100%;">
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+                <button type="button" class="btn btn-outline" onclick="closeUnavailableModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Unavailable Period</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openCreateScheduleModal() {
+    document.getElementById("scheduleModalTitle").innerText = "Add Working Schedule";
+    document.getElementById("sched_action").value = "create_schedule";
+    document.getElementById("sched_id").value = "";
+    document.getElementById("sched_start_time").value = "09:00";
+    document.getElementById("sched_end_time").value = "17:00";
+    document.getElementById("sched_duration").value = "30";
+    document.getElementById("sched_eff_from").value = "";
+    document.getElementById("sched_eff_until").value = "";
+    document.getElementById("sched_is_active").checked = true;
+    document.getElementById("schedSubmitBtn").innerText = "Create Schedule";
+    document.getElementById("scheduleModal").style.display = "flex";
+}
+
+function openEditScheduleModal(elem, scheduleId) {
+    document.getElementById("scheduleModalTitle").innerText = "Edit Working Schedule";
+    document.getElementById("sched_action").value = "edit_schedule";
+    document.getElementById("sched_id").value = scheduleId;
+    document.getElementById("schedSubmitBtn").innerText = "Update Schedule";
+    document.getElementById("scheduleModal").style.display = "flex";
+}
+
+function closeScheduleModal() {
+    document.getElementById("scheduleModal").style.display = "none";
+}
+
+function openCreateBreakModal() {
+    document.getElementById("breakModal").style.display = "flex";
+}
+
+function closeBreakModal() {
+    document.getElementById("breakModal").style.display = "none";
+}
+
+function openCreateHolidayModal() {
+    document.getElementById("holidayModal").style.display = "flex";
+}
+
+function closeHolidayModal() {
+    document.getElementById("holidayModal").style.display = "none";
+}
+
+function openCreateUnavailableModal() {
+    document.getElementById("unavailableModal").style.display = "flex";
+}
+
+function closeUnavailableModal() {
+    document.getElementById("unavailableModal").style.display = "none";
+}
+
+// Close modals when clicking outside
+window.onclick = function(event) {
+    var modals = ["scheduleModal", "breakModal", "holidayModal", "unavailableModal"];
+    modals.forEach(function(mId) {
+        var modal = document.getElementById(mId);
+        if (modal && event.target === modal) {
+            modal.style.display = "none";
+        }
+    });
+};
+</script>
+{% endblock %}
+

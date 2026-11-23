@@ -1,0 +1,28 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Virtual Environment
+venv/
+.venv/
+env/
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Environment configuration
+.env
+
+# SQLite local development databases
+*.sqlite3
+
+# Django staticfiles collected output
+staticfiles/
+
+# Logs
+*.log

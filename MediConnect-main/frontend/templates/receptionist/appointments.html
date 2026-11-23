@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Front-Desk Appointments & Roster | MediConnect{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 class="card-title">Front-Desk Appointment Roster</h1>
+            <p class="card-subtitle">Manage daily patient intake, check-in arrivals, and book appointments for walk-in patients.</p>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="/patient/appointments/book/" class="btn btn-primary">+ Book Patient Appointment</a>
+            <a href="/receptionist/dashboard/" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">Dashboard</a>
+        </div>
+    </div>
+
+    <!-- Date & Doctor Filter -->
+    <form method="GET" action="/receptionist/appointments/" style="background: var(--bg-body); padding: 1.25rem; border-radius: var(--radius-sm); margin-bottom: 2rem; border: 1px solid var(--border-color);">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; align-items: flex-end;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="date_filter">Schedule Date</label>
+                <input type="date" id="date_filter" name="date" class="form-control" value="{{ selected_date }}" onchange="this.form.submit()">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="doc_filter">Doctor Filter</label>
+                <select id="doc_filter" name="doctor_id" class="form-control" onchange="this.form.submit()">
+                    <option value="">All Hospital Doctors</option>
+                    {% for d in doctors %}
+                        <option value="{{ d.id }}" {% if selected_doctor_id == d.id|stringformat:"s" %}selected{% endif %}>
+                            Dr. {{ d.username }} ({{ d.department_name }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label class="form-label" for="stat_filter">Status Filter</label>
+                <select id="stat_filter" name="status" class="form-control" onchange="this.form.submit()">
+                    <option value="">All Statuses</option>
+                    <option value="CONFIRMED" {% if selected_status == "CONFIRMED" %}selected{% endif %}>Confirmed</option>
+                    <option value="COMPLETED" {% if selected_status == "COMPLETED" %}selected{% endif %}>Completed</option>
+                    <option value="CANCELLED" {% if selected_status == "CANCELLED" %}selected{% endif %}>Cancelled</option>
+                </select>
+            </div>
+
+            <div>
+                <a href="/receptionist/appointments/" class="btn btn-outline btn-block" style="height: 42px; display: flex; align-items: center; justify-content: center;">Reset Filters</a>
+            </div>
+        </div>
+    </form>
+
+    <!-- Daily Roster Table -->
+    <h3 style="font-size: 1.15rem; color: var(--secondary); margin-bottom: 1rem;">Daily Patient Appointments ({{ appointments|length }})</h3>
+    {% if appointments %}
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                <thead>
+                    <tr style="background: var(--bg-body); border-bottom: 2px solid var(--border-color); text-align: left;">
+                        <th style="padding: 0.75rem 1rem;">Time</th>
+                        <th style="padding: 0.75rem 1rem;">Patient</th>
+                        <th style="padding: 0.75rem 1rem;">Doctor</th>
+                        <th style="padding: 0.75rem 1rem;">Department</th>
+                        <th style="padding: 0.75rem 1rem;">Type</th>
+                        <th style="padding: 0.75rem 1rem;">Status</th>
+                        <th style="padding: 0.75rem 1rem; text-align: right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for apt in appointments %}
+                        <tr style="border-bottom: 1px solid var(--border-color);">
+                            <td style="padding: 0.75rem 1rem; font-weight: 600;">{{ apt.start_time }} &ndash; {{ apt.end_time }}</td>
+                            <td style="padding: 0.75rem 1rem;">
+                                <strong>{{ apt.patient_name }}</strong><br>
+                                <small style="color: var(--text-muted);">{{ apt.patient_email }}</small>
+                            </td>
+                            <td style="padding: 0.75rem 1rem;">{{ apt.doctor_name }}</td>
+                            <td style="padding: 0.75rem 1rem;">{{ apt.department_name }}</td>
+                            <td style="padding: 0.75rem 1rem;">
+                                {% if apt.appointment_type == "TELEHEALTH" %}Telehealth{% else %}In-Person{% endif %}
+                            </td>
+                            <td style="padding: 0.75rem 1rem;">
+                                {% if apt.status == "CONFIRMED" %}
+                                    <span style="background: #ecfdf5; color: #059669; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Confirmed</span>
+                                {% elif apt.status == "COMPLETED" %}
+                                    <span style="background: #eff6ff; color: #2563eb; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Completed</span>
+                                {% elif apt.status == "CANCELLED" %}
+                                    <span style="background: #fef2f2; color: #dc2626; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">Cancelled</span>
+                                {% else %}
+                                    <span style="background: var(--bg-body); color: var(--text-muted); font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px;">{{ apt.status }}</span>
+                                {% endif %}
+                            </td>
+                            <td style="padding: 0.75rem 1rem; text-align: right;">
+                                {% if apt.status == "PENDING" %}
+                                    <form method="POST" action="/receptionist/appointments/manage/" style="display: inline; margin-right: 0.35rem;">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="confirm">
+                                        <input type="hidden" name="appointment_id" value="{{ apt.id }}">
+                                        <button type="submit" class="btn btn-primary" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; background: #059669; border-color: #059669;">Confirm</button>
+                                    </form>
+                                    <form method="POST" action="/receptionist/appointments/manage/" style="display: inline;" onsubmit="return confirm('Cancel this appointment?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="cancel">
+                                        <input type="hidden" name="appointment_id" value="{{ apt.id }}">
+                                        <input type="hidden" name="reason" value="Cancelled by Reception Desk">
+                                        <button type="submit" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; color: var(--danger); border-color: var(--danger);">Cancel</button>
+                                    </form>
+                                {% elif apt.status == "CONFIRMED" %}
+                                    <form method="POST" action="/receptionist/appointments/manage/" style="display: inline;" onsubmit="return confirm('Cancel this appointment?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="cancel">
+                                        <input type="hidden" name="appointment_id" value="{{ apt.id }}">
+                                        <input type="hidden" name="reason" value="Cancelled by Reception Desk">
+                                        <button type="submit" class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; color: var(--danger); border-color: var(--danger);">Cancel</button>
+                                    </form>
+                                {% else %}
+                                    <span style="color: var(--text-muted); font-size: 0.8rem;">&mdash;</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 2rem 0;">No appointments found matching the selected date and filters.</p>
+    {% endif %}
+</div>
+{% endblock %}
