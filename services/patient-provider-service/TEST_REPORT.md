@@ -4,8 +4,8 @@
 **Execution Timestamp:** 2026-11-23T13:46:08Z  
 **Branch:** `feature/patient-provider-service`  
 **Test Framework:** Pytest 9.2.0 (Python 3.14.6)  
-**Total Tests:** 42  
-**Passed:** 42 (100%)  
+**Total Tests:** 43  
+**Passed:** 43 (100%)  
 **Failed:** 0  
 **Errors:** 0  
 
@@ -65,6 +65,7 @@ All tests were executed against an isolated SQLite test database harness (`medic
 | `test_admin_permissions_remain_intact` | **PASSED** | Administrators retain full institutional supervision access. |
 | `test_unauthorized_patient_access_without_role` | **PASSED** | User without an authorized hospital role (e.g. GUEST) is blocked with 403 Forbidden. |
 | `test_list_patients_staff_allowed_patient_forbidden` | **PASSED** | Staff (Admin, Doctor, Receptionist) can list patients; patients are blocked with 403 Forbidden. |
+| `test_dual_role_receptionist_and_doctor_access` | **PASSED** | Dual-role user (RECEPTIONIST + DOCTOR) receives full clinical profile while pure RECEPTIONIST receives administrative profile. |
 
 ### 2.5. Doctor Directory & Management (`test_doctors.py`)
 | Test Name | Status | Description |

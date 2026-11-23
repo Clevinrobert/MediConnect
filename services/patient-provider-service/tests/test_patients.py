@@ -271,3 +271,40 @@ def test_list_patients_staff_allowed_patient_forbidden(client: TestClient, patie
     resp_doc = client.get("/api/v1/patients", headers=doctor_headers)
     assert resp_doc.status_code == 200
 
+
+def test_dual_role_receptionist_and_doctor_access(client: TestClient, db_session):
+    """
+    Verifies role combination behavior:
+    1. A user holding both RECEPTIONIST and DOCTOR roles is authorized for clinical care and receives the full profile.
+    2. A user holding only RECEPTIONIST role receives the administrative profile without medical_history_summary.
+    """
+    patient = PatientProfile(
+        user_id=212,
+        date_of_birth=None,
+        gender="MALE",
+        blood_group="O_POS",
+        emergency_contact_name="Ian Malcolm",
+        emergency_contact_phone="+1-555-0212",
+        address="Jurassic Blvd",
+        medical_history_summary="Severe allergy to antibiotics"
+    )
+    db_session.add(patient)
+    db_session.commit()
+    db_session.refresh(patient)
+
+    # Dual role: RECEPTIONIST + DOCTOR
+    dual_token = generate_test_token(user_id=401, username="dr_frontdesk", roles=["RECEPTIONIST", "DOCTOR"])
+    dual_headers = {"Authorization": f"Bearer {dual_token}"}
+    resp_dual = client.get(f"/api/v1/patients/{patient.id}", headers=dual_headers)
+    assert resp_dual.status_code == 200
+    assert "medical_history_summary" in resp_dual.json()
+    assert resp_dual.json()["medical_history_summary"] == "Severe allergy to antibiotics"
+
+    # Receptionist only
+    rec_token = generate_test_token(user_id=402, username="pure_receptionist", roles=["RECEPTIONIST"])
+    rec_headers = {"Authorization": f"Bearer {rec_token}"}
+    resp_rec = client.get(f"/api/v1/patients/{patient.id}", headers=rec_headers)
+    assert resp_rec.status_code == 200
+    assert "medical_history_summary" not in resp_rec.json()
+
+
