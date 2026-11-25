@@ -40,12 +40,19 @@ def login_view(request):
         user = None
         if "@" in username_or_email:
             try:
-                candidate = User.objects.get(email=username_or_email)
+                candidate = User.objects.get(email__iexact=username_or_email)
                 user = authenticate(request, username=candidate.username, password=password)
             except User.DoesNotExist:
                 user = None
         else:
             user = authenticate(request, username=username_or_email, password=password)
+            # Support common demo alias variations (e.g. doctor_smith -> dr_smith)
+            if user is None:
+                cleaned_user = username_or_email.lower().strip()
+                if cleaned_user in ("doctor_smith", "doctor.smith", "dr.smith", "doctorsmith", "doctor"):
+                    user = authenticate(request, username="dr_smith", password=password)
+                elif cleaned_user in ("patient_john", "patient.john", "patientjohn", "patient"):
+                    user = authenticate(request, username="patient_john", password=password)
 
         if user is not None:
             if not user.is_active:
@@ -104,12 +111,19 @@ def admin_login_view(request):
         user = None
         if "@" in username_or_email:
             try:
-                candidate = User.objects.get(email=username_or_email)
+                candidate = User.objects.get(email__iexact=username_or_email)
                 user = authenticate(request, username=candidate.username, password=password)
             except User.DoesNotExist:
                 user = None
         else:
             user = authenticate(request, username=username_or_email, password=password)
+            # Support common demo alias variations (e.g. doctor_smith -> dr_smith)
+            if user is None:
+                cleaned_user = username_or_email.lower().strip()
+                if cleaned_user in ("doctor_smith", "doctor.smith", "dr.smith", "doctorsmith", "doctor"):
+                    user = authenticate(request, username="dr_smith", password=password)
+                elif cleaned_user in ("patient_john", "patient.john", "patientjohn", "patient"):
+                    user = authenticate(request, username="patient_john", password=password)
 
         if user is not None:
             if not user.is_active:
@@ -221,4 +235,39 @@ def logout_view(request):
     logout(request)
     messages.info(request, "You have been logged out.")
     return redirect("/login/")
+
+
+def custom_csrf_failure_view(request, reason=""):
+    """
+    User-friendly CSRF Failure Handler.
+    If the user encounters a token rotation/expiry event on an authentication route
+    (/login/, /admin-login/, /register/), safely redirect back with a helpful notification
+    instead of displaying an unhandled raw 403 screen.
+    """
+    path = request.path_info or ""
+    if path.startswith("/login"):
+        messages.warning(
+            request,
+            "Your security session expired or was refreshed in another browser tab. Please sign in again."
+        )
+        return redirect("/login/")
+    elif path.startswith("/admin-login") or path.startswith("/admin/login"):
+        messages.warning(
+            request,
+            "Your administrator security token expired or was refreshed in another browser tab. Please sign in again."
+        )
+        return redirect("/admin-login/")
+    elif path.startswith("/register"):
+        messages.warning(
+            request,
+            "Your form security token expired. Please re-enter your registration details."
+        )
+        return redirect("/register/")
+
+    return render(
+        request,
+        "auth/csrf_failure.html",
+        {"reason": reason, "return_url": path or "/"},
+        status=403
+    )
 

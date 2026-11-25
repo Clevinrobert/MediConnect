@@ -376,6 +376,18 @@ class PrescriptionDocumentService:
         # Resolve path safely
         file_path = cls.resolve_safe_path(doc.file_path)
 
+        # Resilient recovery: If physical file is missing from disk (e.g. ephemeral container restart),
+        # regenerate the tamper-evident PDF on-demand for authorized caller
+        if not file_path.exists() or not file_path.is_file():
+            cls.generate_prescription_document(
+                prescription_id=p.id,
+                requesting_user_id=requesting_user_id,
+                user_roles=user_roles,
+                ip_address=ip_address
+            )
+            doc.refresh_from_db()
+            file_path = cls.resolve_safe_path(doc.file_path)
+
         if not file_path.exists() or not file_path.is_file():
             ClinicalAuditService.log_clinical_event(
                 action="PRESCRIPTION_DOCUMENT_INTEGRITY_FAILED",

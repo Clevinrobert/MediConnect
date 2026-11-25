@@ -35,6 +35,13 @@ ALLOWED_HOSTS = [h.strip() for h in raw_allowed_hosts.split(",") if h.strip()]
 if "testserver" not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append("testserver")
 
+# CSRF Trusted Origins (Required in Django 4+ for Origin header verification on POST)
+raw_trusted_origins = os.getenv(
+    "DJANGO_CSRF_TRUSTED_ORIGINS",
+    "http://localhost:8080,http://127.0.0.1:8080,http://localhost,http://127.0.0.1,http://frontend-portal:8080,http://mediconnect-frontend-portal:8080"
+)
+CSRF_TRUSTED_ORIGINS = [orig.strip() for orig in raw_trusted_origins.split(",") if orig.strip()]
+
 # Application definition
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -50,6 +57,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -77,6 +85,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.core.context_processors.notification_context",
+                "apps.core.context_processors.microservice_urls_context",
             ],
         },
     },
@@ -156,6 +165,17 @@ STATICFILES_DIRS = [
 ]
 STATIC_ROOT = PROJECT_ROOT / "staticfiles"
 
+# Production WhiteNoise Static Asset Storage
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
+WHITENOISE_MANIFEST_STRICT = False
+
 # Media storage
 MEDIA_URL = "/storage/"
 MEDIA_ROOT = PROJECT_ROOT / "storage"
@@ -181,6 +201,24 @@ LOGOUT_REDIRECT_URL = "/login/"
 
 # Security headers & session protection
 SESSION_COOKIE_HTTPONLY = True
-CSRF_COOKIE_HTTPONLY = False  # Allows standard client-side CSRF token access if needed
-SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 86400  # 1 day
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+
+CSRF_COOKIE_HTTPONLY = False  # Allows standard client-side CSRF token access for multi-tab synchronization
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_AGE = 86400  # 1 day
+CSRF_FAILURE_VIEW = "apps.accounts.views.custom_csrf_failure_view"
+
+# =============================================================================
+# MediConnect Microservices Endpoints (Configured via Environment Variables)
+# Eliminates hardcoded localhost/port references across frontend templates
+# =============================================================================
+IDENTITY_SERVICE_URL = os.getenv("IDENTITY_SERVICE_URL", "http://identity-service:8001")
+PATIENT_PROVIDER_SERVICE_URL = os.getenv("PATIENT_PROVIDER_SERVICE_URL", "http://patient-provider-service:8002")
+APPOINTMENT_SERVICE_URL = os.getenv("APPOINTMENT_SERVICE_URL", "http://appointment-service:8003")
+CLINICAL_SERVICE_URL = os.getenv("CLINICAL_SERVICE_URL", "http://clinical-service:8004")
+NOTIFICATION_SERVICE_URL = os.getenv("NOTIFICATION_SERVICE_URL", "http://notification-service:8005")
+TELEHEALTH_SERVICE_URL = os.getenv("TELEHEALTH_SERVICE_URL", "http://telehealth-service:8006")
+BILLING_SERVICE_URL = os.getenv("BILLING_SERVICE_URL", "http://billing-service:8007")
+

@@ -826,6 +826,8 @@ def test_failed_generation_cleans_up_temporary_file(document_fixture):
         requesting_user_id=dr.user.id,
         user_roles=[RoleEnum.DOCTOR.value]
     )
+    # Remove any auto-generated document so generation failure path can be tested cleanly
+    PrescriptionDocument.objects.filter(prescription_id=rx["id"]).delete()
 
     doc_root = PrescriptionDocumentService.get_document_root()
 

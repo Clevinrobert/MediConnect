@@ -1,0 +1,36 @@
+{% extends "auth/base_auth.html" %}
+
+{% block title %}Security Token Expired | MediConnect{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card" style="max-width: 480px; text-align: center;">
+        <div style="font-size: 3rem; margin-bottom: 1rem; color: #EAB308;">
+            &#x26A0;
+        </div>
+        
+        <h2 class="auth-card-title" style="margin-bottom: 0.5rem;">Security Verification Required</h2>
+        
+        <p class="auth-card-subtitle" style="margin-bottom: 1.5rem; line-height: 1.6;">
+            Your browser's security token (CSRF) was refreshed, possibly because you signed in or logged out in another browser tab, or because this page was open for an extended period.
+        </p>
+
+        <div style="background: #F8FAFC; border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem; font-size: 13px; color: var(--text-muted); text-align: left;">
+            <strong>Quick Resolution:</strong>
+            <ul style="margin: 0.5rem 0 0 1.25rem; padding: 0;">
+                <li>Click <strong>"Continue / Refresh"</strong> below to obtain a fresh token.</li>
+                <li>Avoid submitting forms simultaneously across multiple opened tabs.</li>
+            </ul>
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+            <a href="{{ return_url|default:'/' }}" class="btn btn-primary" style="padding: 0.65rem 1.25rem;">
+                Continue / Refresh Page &rarr;
+            </a>
+            <a href="/login/" class="btn btn-outline" style="padding: 0.65rem 1.25rem;">
+                Back to Sign In
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

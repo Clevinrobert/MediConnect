@@ -1,0 +1,2 @@
+"""Billing service core module."""
+

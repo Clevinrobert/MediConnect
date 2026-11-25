@@ -42,6 +42,7 @@ from .views import (
     admin_reports_view,
     admin_report_export_csv_view,
     admin_report_export_pdf_view,
+    microservices_health_check_view,
 )
 
 app_name = "core"
@@ -90,4 +91,6 @@ urlpatterns = [
     # Phase 4 Step 4C Digital Prescription PDF Downloads
     path("patient/prescriptions/<int:prescription_id>/download/", patient_prescription_download_view, name="patient_prescription_download"),
     path("doctor/prescriptions/<int:prescription_id>/download/", doctor_prescription_download_view, name="doctor_prescription_download"),
+    # Microservices Health Check & Backend Communication Verification
+    path("api/services/status/", microservices_health_check_view, name="microservices_health_check"),
 ]

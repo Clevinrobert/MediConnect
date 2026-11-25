@@ -106,4 +106,32 @@ document.addEventListener('DOMContentLoaded', () => {
             link.classList.add('active');
         }
     });
+
+    // 5. Multi-Tab Dynamic CSRF Token Synchronizer
+    function getActiveCsrfToken() {
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.startsWith('csrftoken=')) {
+                    return decodeURIComponent(cookie.substring(10));
+                }
+            }
+        }
+        return null;
+    }
+
+    // Automatically synchronize form hidden csrfmiddlewaretoken before submit
+    document.addEventListener('submit', function(e) {
+        const form = e.target;
+        if (form && form.method && form.method.toUpperCase() === 'POST') {
+            const activeToken = getActiveCsrfToken();
+            if (activeToken) {
+                const csrfInput = form.querySelector('input[name="csrfmiddlewaretoken"]');
+                if (csrfInput && csrfInput.value !== activeToken) {
+                    csrfInput.value = activeToken;
+                }
+            }
+        }
+    }, true);
 });

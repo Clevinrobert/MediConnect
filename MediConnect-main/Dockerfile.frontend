@@ -1,0 +1,53 @@
+# =============================================================================
+# MediConnect Frontend Web Portal - Production Dockerfile
+# Production WSGI (Gunicorn) + WhiteNoise Static Assets + Non-Root Execution (Port 8080)
+# =============================================================================
+
+FROM mediconnect-base:latest
+
+WORKDIR /app
+
+# Configure environment so Python and pip discover user-installed and system packages
+ENV PATH=/home/appuser/.local/bin:$PATH \
+    PYTHONPATH=/home/appuser/.local/lib/python3.11/site-packages:/app:/app/backend:/app/backend/django_app:/app/backend/fastapi_app \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PORT=8080 \
+    SERVICE_PORT=8080 \
+    SERVICE_HOST=0.0.0.0
+
+# Switch to root to install production WSGI/Static libraries and configure permissions
+USER root
+
+# Install Gunicorn WSGI server and WhiteNoise static asset engine
+RUN pip install --no-cache-dir gunicorn whitenoise
+
+# Copy application layers
+COPY backend/ /app/backend/
+COPY frontend/ /app/frontend/
+COPY database/ /app/database/
+COPY scripts/ /app/scripts/
+
+# Create runtime directories for media, prescriptions, and staticfiles
+RUN mkdir -p /app/storage/prescriptions \
+             /app/protected_documents/prescriptions \
+             /app/staticfiles
+
+# Execute collectstatic during build to pre-compile and compress static assets
+RUN DJANGO_DEBUG=True USE_SQLITE_FALLBACK=True \
+    python backend/django_app/manage.py collectstatic --noinput
+
+# Set directory ownership to non-root appuser
+RUN chown -R appuser:appgroup /app /home/appuser
+
+# Switch to hardened non-root user
+USER appuser
+
+EXPOSE 8080
+
+# Container healthcheck probing the frontend login entry point
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request, sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/login/', timeout=3).getcode() == 200 else 1)"
+
+# Start Production Gunicorn WSGI Server (3 workers, 2 threads, 60s timeout, stdout/stderr logging)
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8080", "--workers", "3", "--threads", "2", "--timeout", "60", "--access-logfile", "-", "--error-logfile", "-"]

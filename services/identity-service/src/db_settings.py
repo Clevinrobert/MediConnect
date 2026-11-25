@@ -7,6 +7,12 @@ Does NOT load clinical, appointment, or frontend modules.
 import os
 from pathlib import Path
 
+try:
+    import pymysql
+    pymysql.install_as_MySQLdb()
+except ImportError:
+    pass
+
 # Allow synchronous Django ORM operations in async event loops
 os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
 

@@ -17,10 +17,11 @@ def test_admin_lists_and_manages_schedules(client, seed_data):
     admin_token = seed_data["tokens"]["admin"]
     headers = {"Authorization": f"Bearer {admin_token}"}
 
-    # 1. Admin creates schedule for doctor on Thursday (weekday 3)
+    # 1. Admin creates schedule for doctor on a non-colliding weekday
+    target_weekday = (seed_data["tomorrow"].weekday() + 2) % 7
     res_create = client.post("/api/v1/admin/schedules", json={
         "doctor_id": doc.id,
-        "weekday": 3,
+        "weekday": target_weekday,
         "start_time": "10:00",
         "end_time": "14:00",
         "slot_duration_minutes": 30,

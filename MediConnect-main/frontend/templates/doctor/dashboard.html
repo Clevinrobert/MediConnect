@@ -121,7 +121,7 @@
                                 {% if apt.status == 'IN_PROGRESS' %}
                                     Resume Consultation Workspace &rarr;
                                 {% else %}
-                                    Open Consultation Workspace &rarr;
+                                    Open Patient / Start Consultation &rarr;
                                 {% endif %}
                             </a>
                         </div>
@@ -188,11 +188,13 @@
                                 </td>
                                 <td style="padding: 0.75rem 1rem; text-align: right;">
                                     {% if apt.status != 'CANCELLED' %}
-                                        <a href="/doctor/consultation/{{ apt.id }}/" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.825rem;">
+                                        <a href="/doctor/consultation/{{ apt.id }}/" class="btn {% if apt.status == 'CONFIRMED' %}btn-primary{% else %}btn-outline{% endif %}" style="padding: 0.35rem 0.75rem; font-size: 0.825rem;">
                                             {% if apt.status == 'COMPLETED' %}
                                                 View Clinical Record
+                                            {% elif apt.status == 'IN_PROGRESS' %}
+                                                Resume Consultation
                                             {% else %}
-                                                Open Workspace
+                                                Open Patient / Start Consultation
                                             {% endif %}
                                         </a>
                                     {% else %}
@@ -227,6 +229,7 @@
                             <th style="padding: 0.75rem 1rem;">Mode</th>
                             <th style="padding: 0.75rem 1rem;">Reason for Visit</th>
                             <th style="padding: 0.75rem 1rem;">Status</th>
+                            <th style="padding: 0.75rem 1rem; text-align: right;">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -234,7 +237,10 @@
                             <tr style="border-bottom: 1px solid var(--border-color);">
                                 <td style="padding: 0.75rem 1rem; font-weight: 600;">{{ apt.appointment_date }}</td>
                                 <td style="padding: 0.75rem 1rem;">{{ apt.start_time }} &ndash; {{ apt.end_time }}</td>
-                                <td style="padding: 0.75rem 1rem;">{{ apt.patient_name }}</td>
+                                <td style="padding: 0.75rem 1rem;">
+                                    <strong>{{ apt.patient_name }}</strong>
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);">ID: #{{ apt.patient_id }}</div>
+                                </td>
                                 <td style="padding: 0.75rem 1rem;">
                                     {% if apt.appointment_type == 'TELEHEALTH' %}Telehealth{% else %}In-Person{% endif %}
                                 </td>
@@ -243,6 +249,11 @@
                                 </td>
                                 <td style="padding: 0.75rem 1rem;">
                                     <span class="role-badge badge-patient">{{ apt.status }}</span>
+                                </td>
+                                <td style="padding: 0.75rem 1rem; text-align: right;">
+                                    <a href="/doctor/consultation/{{ apt.id }}/" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.825rem;">
+                                        Open Patient / Start Consultation
+                                    </a>
                                 </td>
                             </tr>
                         {% endfor %}

@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install python dependencies to local wheels
 COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
+RUN pip install --no-cache-dir --default-timeout=120 --user -r requirements.txt
 
 
 # Stage 2: Minimal runtime image

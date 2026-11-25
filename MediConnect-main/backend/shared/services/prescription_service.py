@@ -5,6 +5,7 @@ atomic issuance, immutable issuance protection, and authorized prescription quer
 """
 
 import uuid
+import logging
 from datetime import datetime, date
 from typing import Optional, Dict, Any, List
 from django.db import transaction
@@ -13,6 +14,8 @@ from django.core.exceptions import PermissionDenied
 from shared.permissions.rbac import RoleEnum
 from shared.services.clinical_audit_service import ClinicalAuditService
 from shared.services.notification_service import NotificationService
+
+logger = logging.getLogger(__name__)
 
 
 class PrescriptionService:
@@ -49,6 +52,26 @@ class PrescriptionService:
                 raise ValueError("Prescription must contain at least one medication item.")
 
             PrescriptionService._validate_items_payload(items)
+
+            # Duplicate Prevention & Idempotency: Check if active ISSUED prescription already exists for this consultation
+            existing_issued = Prescription.objects.filter(consultation=c, status="ISSUED").first()
+            if existing_issued:
+                raise ValueError(
+                    f"An active prescription (#{existing_issued.prescription_number}) already exists for this consultation. "
+                    "Cannot create a duplicate prescription without cancelling the existing issued prescription."
+                )
+
+            # Reuse existing draft if present to prevent multiple redundant drafts on the same encounter
+            existing_draft = Prescription.objects.filter(consultation=c, status="DRAFT").first()
+            if existing_draft:
+                return PrescriptionService.update_prescription_draft(
+                    prescription_id=existing_draft.id,
+                    clinical_notes=clinical_notes,
+                    items=items,
+                    requesting_user_id=requesting_user_id,
+                    user_roles=user_roles,
+                    ip_address=ip_address
+                )
 
             # Generate collision-safe unique prescription number: RX-YYYYMMDD-<short-uuid>
             today_str = timezone.localdate().strftime("%Y%m%d") if hasattr(timezone, "localdate") else date.today().strftime("%Y%m%d")
@@ -189,9 +212,31 @@ class PrescriptionService:
             if not p.items.exists():
                 raise ValueError("Cannot issue an empty prescription with no medication items.")
 
+            # Duplicate Prevention: Ensure no other prescription is already active for this consultation
+            other_active = Prescription.objects.filter(
+                consultation=p.consultation, status="ISSUED"
+            ).exclude(id=p.id).first()
+            if other_active:
+                raise ValueError(
+                    f"Prescription #{other_active.prescription_number} is already active for this consultation encounter. "
+                    "Duplicate issuance is prevented."
+                )
+
             p.status = "ISSUED"
             p.issued_at = timezone.now()
             p.save()
+
+            # Generate official ReportLab PDF document with SHA-256 integrity hash
+            try:
+                from shared.services.prescription_document_service import PrescriptionDocumentService
+                PrescriptionDocumentService.generate_prescription_document(
+                    prescription_id=p.id,
+                    requesting_user_id=requesting_user_id,
+                    user_roles=user_roles,
+                    ip_address=ip_address
+                )
+            except Exception as e:
+                logger.warning(f"Could not auto-generate PDF document for prescription #{p.id}: {e}")
 
             # Post-commit notification hook
             rx_id = p.id
@@ -371,13 +416,39 @@ class PrescriptionService:
 
     @staticmethod
     def _validate_items_payload(items: List[Dict[str, Any]]) -> None:
-        """Validates that medication items have all required clinical fields."""
+        """
+        Validates that medication items have all required clinical fields.
+        Enforces strict clinical safety:
+        - If dosage is missing but strength is provided: rejects without assuming strength is dosage.
+        - If dosage and strength are both missing: rejects with clear requirement.
+        - Never silently defaults to generic fallbacks.
+        """
+        if not items:
+            raise ValueError("Prescription must contain at least one medication item.")
+
         required_fields = ["medication_name", "dosage", "frequency", "duration", "quantity"]
         for idx, item in enumerate(items):
+            med_name = item.get("medication_name", "").strip() if item.get("medication_name") else f"Item #{idx + 1}"
+            dosage = item.get("dosage", "").strip() if item.get("dosage") else ""
+            strength = item.get("strength", "").strip() if item.get("strength") else ""
+
+            # Strict dosage validation: Never assume strength is dosage, never fallback to '1 dose'
+            if not dosage:
+                if strength:
+                    raise ValueError(
+                        f"Prescription item #{idx + 1} ('{med_name}') specifies strength '{strength}' but is missing prescribed dosage. "
+                        f"Dosage cannot be assumed from strength alone; please enter the explicit dosage (e.g., '1 tablet', '10ml', '500mg')."
+                    )
+                else:
+                    raise ValueError(
+                        f"Prescription item #{idx + 1} ('{med_name}') is missing required dosage. "
+                        f"Please enter the prescribed dosage (e.g., '1 tablet', '500mg')."
+                    )
+
             for field in required_fields:
                 val = item.get(field)
                 if not val or not str(val).strip():
-                    raise ValueError(f"Prescription item #{idx + 1} is missing required field '{field}'.")
+                    raise ValueError(f"Prescription item #{idx + 1} ('{med_name}') is missing required field '{field}'.")
 
     @staticmethod
     def _serialize_prescription(p) -> Dict[str, Any]:

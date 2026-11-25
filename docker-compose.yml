@@ -1,0 +1,282 @@
+# =============================================================================
+# MediConnect 7-Service Microservices Architecture Docker Compose
+# Production-aligned local container orchestration
+# =============================================================================
+
+name: mediconnect-microservices
+
+services:
+  # ---------------------------------------------------------------------------
+  # Service 1: Identity Service (Port 8001)
+  # ---------------------------------------------------------------------------
+  identity-service:
+    build:
+      context: ./services/identity-service
+      dockerfile: Dockerfile
+    container_name: mediconnect-identity-service
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    environment:
+      SERVICE_HOST: "0.0.0.0"
+      SERVICE_PORT: "8001"
+      DB_HOST: "mediconnect-mysql84-test"
+      DB_PORT: "3306"
+      DB_NAME: "mediconnect_identity_test"
+      DB_USER: "mediconnect_identity_user"
+      DB_PASSWORD: "IdentityPassword2026!"
+      DJANGO_SECRET_KEY: "django-insecure-mediconnect-foundation-key-change-in-production-2026"
+      USE_SQLITE_FALLBACK: "False"
+      DEBUG: "False"
+    networks:
+      - mediconnect_microservices_network
+      - mediconnect_mysql84_test_network
+
+  # ---------------------------------------------------------------------------
+  # Service 2: Patient & Provider Service (Port 8002)
+  # ---------------------------------------------------------------------------
+  patient-provider-service:
+    build:
+      context: ./services/patient-provider-service
+      dockerfile: Dockerfile
+    container_name: mediconnect-patient-provider-service
+    restart: unless-stopped
+    ports:
+      - "8002:8002"
+    depends_on:
+      identity-service:
+        condition: service_healthy
+    environment:
+      SERVICE_HOST: "0.0.0.0"
+      SERVICE_PORT: "8002"
+      DB_HOST: "mediconnect-mysql84-test"
+      DB_PORT: "3306"
+      DB_NAME: "mediconnect_patient_provider_test"
+      DB_USER: "mediconnect_provider_user"
+      DB_PASSWORD: "ProviderPassword2026!"
+      DJANGO_SECRET_KEY: "django-insecure-mediconnect-foundation-key-change-in-production-2026"
+      USE_SQLITE_FALLBACK: "False"
+      DEBUG: "False"
+    networks:
+      - mediconnect_microservices_network
+      - mediconnect_mysql84_test_network
+
+  # ---------------------------------------------------------------------------
+  # Service 3: Appointment Service (Port 8003)
+  # ---------------------------------------------------------------------------
+  appointment-service:
+    build:
+      context: ./services/appointment-service
+      dockerfile: Dockerfile
+    container_name: mediconnect-appointment-service
+    restart: unless-stopped
+    ports:
+      - "8003:8003"
+    depends_on:
+      patient-provider-service:
+        condition: service_healthy
+    environment:
+      SERVICE_HOST: "0.0.0.0"
+      SERVICE_PORT: "8003"
+      APPOINTMENT_DATABASE_URL: "mysql+pymysql://mediconnect_appointment_runtime:ApptRuntimePass2026!@mediconnect-mysql84-test:3306/mediconnect_appointment_service_test?charset=utf8mb4"
+      DATABASE_URL: "mysql+pymysql://mediconnect_appointment_runtime:ApptRuntimePass2026!@mediconnect-mysql84-test:3306/mediconnect_appointment_service_test?charset=utf8mb4"
+      DB_HOST: "mediconnect-mysql84-test"
+      DB_PORT: "3306"
+      DB_NAME: "mediconnect_appointment_service_test"
+      DB_USER: "mediconnect_appointment_runtime"
+      DB_PASSWORD: "ApptRuntimePass2026!"
+      DJANGO_SECRET_KEY: "django-insecure-mediconnect-foundation-key-change-in-production-2026"
+      USE_SQLITE_FALLBACK: "False"
+      DEBUG: "False"
+    networks:
+      - mediconnect_microservices_network
+      - mediconnect_mysql84_test_network
+
+  # ---------------------------------------------------------------------------
+  # Service 4: Clinical Service (Port 8004)
+  # ---------------------------------------------------------------------------
+  clinical-service:
+    build:
+      context: ./services/clinical-service
+      dockerfile: Dockerfile
+    container_name: mediconnect-clinical-service
+    restart: unless-stopped
+    ports:
+      - "8004:8004"
+    depends_on:
+      appointment-service:
+        condition: service_healthy
+    environment:
+      SERVICE_HOST: "0.0.0.0"
+      SERVICE_PORT: "8004"
+      CLINICAL_DATABASE_URL: "mysql+pymysql://mediconnect_clinical_runtime:ClinRuntimePass2026!@mediconnect-mysql84-test:3306/mediconnect_clinical_service_test?charset=utf8mb4"
+      DATABASE_URL: "mysql+pymysql://mediconnect_clinical_runtime:ClinRuntimePass2026!@mediconnect-mysql84-test:3306/mediconnect_clinical_service_test?charset=utf8mb4"
+      DB_HOST: "mediconnect-mysql84-test"
+      DB_PORT: "3306"
+      DB_NAME: "mediconnect_clinical_service_test"
+      DB_USER: "mediconnect_clinical_runtime"
+      DB_PASSWORD: "ClinRuntimePass2026!"
+      APPOINTMENT_SERVICE_URL: "http://appointment-service:8003"
+      NOTIFICATION_SERVICE_URL: "http://notification-service:8005"
+      PATIENT_PROVIDER_SERVICE_URL: "http://patient-provider-service:8002"
+      DJANGO_SECRET_KEY: "django-insecure-mediconnect-foundation-key-change-in-production-2026"
+      USE_SQLITE_FALLBACK: "False"
+      DEBUG: "False"
+    networks:
+      - mediconnect_microservices_network
+      - mediconnect_mysql84_test_network
+
+  # ---------------------------------------------------------------------------
+  # Service 5: Notification Service (Port 8005)
+  # ---------------------------------------------------------------------------
+  notification-service:
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    container_name: mediconnect-notification-service
+    restart: unless-stopped
+    ports:
+      - "8005:8005"
+    environment:
+      SERVICE_HOST: "0.0.0.0"
+      PORT: "8005"
+      SERVICE_PORT: "8005"
+      DB_HOST: "mediconnect-mysql84-test"
+      DB_PORT: "3306"
+      DB_NAME: "mediconnect_notification_service_test"
+      DB_USER: "mediconnect_notif_runtime"
+      DB_PASSWORD: "NotifRuntimePass2026!"
+      IDENTITY_SERVICE_URL: "http://identity-service:8001"
+      PATIENT_PROVIDER_SERVICE_URL: "http://patient-provider-service:8002"
+      APPOINTMENT_SERVICE_URL: "http://appointment-service:8003"
+      CLINICAL_SERVICE_URL: "http://clinical-service:8004"
+      DJANGO_SECRET_KEY: "django-insecure-mediconnect-foundation-key-change-in-production-2026"
+      EMAIL_BACKEND: "mock"
+      SMS_BACKEND: "mock"
+      WHATSAPP_BACKEND: "mock"
+      USE_SQLITE_FALLBACK: "False"
+      DEBUG: "False"
+    networks:
+      - mediconnect_microservices_network
+      - mediconnect_mysql84_test_network
+
+  # ---------------------------------------------------------------------------
+  # Service 6: Telehealth Service (Port 8006)
+  # ---------------------------------------------------------------------------
+  telehealth-service:
+    build:
+      context: ./services/telehealth-service
+      dockerfile: Dockerfile
+    container_name: mediconnect-telehealth-service
+    restart: unless-stopped
+    ports:
+      - "8006:8006"
+    depends_on:
+      appointment-service:
+        condition: service_healthy
+    environment:
+      SERVICE_HOST: "0.0.0.0"
+      PORT: "8006"
+      SERVICE_PORT: "8006"
+      DB_HOST: "mediconnect-mysql84-test"
+      DB_PORT: "3306"
+      DB_NAME: "mediconnect_telehealth_service_test"
+      DB_USER: "mediconnect_tele_runtime"
+      DB_PASSWORD: "TeleRuntimePass2026!"
+      IDENTITY_SERVICE_URL: "http://identity-service:8001"
+      PATIENT_PROVIDER_SERVICE_URL: "http://patient-provider-service:8002"
+      APPOINTMENT_SERVICE_URL: "http://appointment-service:8003"
+      CLINICAL_SERVICE_URL: "http://clinical-service:8004"
+      NOTIFICATION_SERVICE_URL: "http://notification-service:8005"
+      MEETING_PROVIDER: "mock"
+      DJANGO_SECRET_KEY: "django-insecure-mediconnect-foundation-key-change-in-production-2026"
+      INTERNAL_SERVICE_KEY: "django-insecure-mediconnect-foundation-key-change-in-production-2026"
+      USE_SQLITE_FALLBACK: "False"
+      DEBUG: "False"
+    networks:
+      - mediconnect_microservices_network
+      - mediconnect_mysql84_test_network
+
+  # ---------------------------------------------------------------------------
+  # Service 7: Billing Service (Port 8007)
+  # ---------------------------------------------------------------------------
+  billing-service:
+    build:
+      context: ./services/billing-service
+      dockerfile: Dockerfile
+    container_name: mediconnect-billing-service
+    restart: unless-stopped
+    ports:
+      - "8007:8007"
+    depends_on:
+      appointment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    environment:
+      SERVICE_HOST: "0.0.0.0"
+      PORT: "8007"
+      SERVICE_PORT: "8007"
+      DATABASE_URL: "mysql+pymysql://mediconnect_billing_runtime:BillRuntimePass2026!@mediconnect-mysql84-test:3306/mediconnect_billing_test?charset=utf8mb4"
+      APPOINTMENT_SERVICE_URL: "http://appointment-service:8003"
+      NOTIFICATION_SERVICE_URL: "http://notification-service:8005"
+      JWT_SECRET_KEY: "django-insecure-mediconnect-foundation-key-change-in-production-2026"
+      INTERNAL_SERVICE_KEY: "django-insecure-mediconnect-foundation-key-change-in-production-2026"
+      PAYMENT_PROVIDER: "mock"
+      DEBUG: "False"
+    networks:
+      - mediconnect_microservices_network
+      - mediconnect_mysql84_test_network
+
+  # ---------------------------------------------------------------------------
+  # Service 8: Frontend Web Portal (Port 8080)
+  # ---------------------------------------------------------------------------
+  frontend-portal:
+    build:
+      context: ./MediConnect-main
+      dockerfile: Dockerfile.frontend
+    image: mediconnect-frontend-portal:latest
+    container_name: mediconnect-frontend-portal
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      patient-provider-service:
+        condition: service_healthy
+      appointment-service:
+        condition: service_healthy
+    environment:
+      SERVICE_HOST: "0.0.0.0"
+      PORT: "8080"
+      SERVICE_PORT: "8080"
+      DB_HOST: "mediconnect-mysql84-test"
+      DB_PORT: "3306"
+      DB_NAME: "mediconnect_integration_test"
+      DB_USER: "${FRONTEND_DB_USER:-mediconnect_frontend_user}"
+      DB_PASSWORD: "${FRONTEND_DB_PASSWORD:-FrontendPass2026!}"
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:-django-insecure-mediconnect-foundation-key-change-in-production-2026}"
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: "${FRONTEND_ALLOWED_HOSTS:-localhost,127.0.0.1,frontend-portal,mediconnect-frontend-portal}"
+      DJANGO_CSRF_TRUSTED_ORIGINS: "${FRONTEND_CSRF_TRUSTED_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost,http://127.0.0.1,http://frontend-portal:8080,http://mediconnect-frontend-portal:8080}"
+      USE_SQLITE_FALLBACK: "False"
+      IDENTITY_SERVICE_URL: "http://identity-service:8001"
+      PATIENT_PROVIDER_SERVICE_URL: "http://patient-provider-service:8002"
+      APPOINTMENT_SERVICE_URL: "http://appointment-service:8003"
+      CLINICAL_SERVICE_URL: "http://clinical-service:8004"
+      NOTIFICATION_SERVICE_URL: "http://notification-service:8005"
+      TELEHEALTH_SERVICE_URL: "http://telehealth-service:8006"
+      BILLING_SERVICE_URL: "http://billing-service:8007"
+    networks:
+      - mediconnect_microservices_network
+      - mediconnect_mysql84_test_network
+
+networks:
+  mediconnect_microservices_network:
+    name: mediconnect_microservices_network
+    driver: bridge
+  mediconnect_mysql84_test_network:
+    name: mediconnect_mysql84_test_network
+    external: true
+

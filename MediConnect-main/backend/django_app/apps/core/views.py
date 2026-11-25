@@ -1669,6 +1669,7 @@ def _get_client_ip(request):
 def _extract_prescription_items_from_post(request):
     """Parses medication items submitted from the prescription drafting table."""
     med_names = request.POST.getlist("medication_name[]") or request.POST.getlist("medication_name")
+    generic_names = request.POST.getlist("generic_name[]") or request.POST.getlist("generic_name")
     strengths = request.POST.getlist("strength[]") or request.POST.getlist("strength")
     dosages = request.POST.getlist("dosage[]") or request.POST.getlist("dosage")
     routes = request.POST.getlist("route[]") or request.POST.getlist("route")
@@ -1682,15 +1683,33 @@ def _extract_prescription_items_from_post(request):
         name_clean = name.strip()
         if not name_clean:
             continue
+        gen_clean = generic_names[i].strip() if i < len(generic_names) else ""
+        instr_clean = instructions[i].strip() if i < len(instructions) else ""
+        if gen_clean and gen_clean.lower() != name_clean.lower() and f"Generic: {gen_clean}" not in instr_clean:
+            instr_clean = f"[Generic: {gen_clean}] {instr_clean}".strip()
+
+        strength_clean = strengths[i].strip() if i < len(strengths) else ""
+        dosage_clean = dosages[i].strip() if i < len(dosages) else ""
+        # Clinical safety: Do NOT silently assume strength is dosage or fallback to '1 dose'.
+        # Prescription dosage must be explicitly entered or confirmed by the physician.
+
+        route_clean = routes[i].strip() if i < len(routes) else "Oral"
+        if not route_clean:
+            route_clean = "Oral"
+
+        freq_clean = frequencies[i].strip() if i < len(frequencies) else ""
+        dur_clean = durations[i].strip() if i < len(durations) else ""
+        qty_clean = quantities[i].strip() if i < len(quantities) else ""
+
         items.append({
             "medication_name": name_clean,
-            "strength": strengths[i].strip() if i < len(strengths) else "",
-            "dosage": dosages[i].strip() if i < len(dosages) else "",
-            "route": routes[i].strip() if i < len(routes) else "Oral",
-            "frequency": frequencies[i].strip() if i < len(frequencies) else "",
-            "duration": durations[i].strip() if i < len(durations) else "",
-            "quantity": quantities[i].strip() if i < len(quantities) else "",
-            "instructions": instructions[i].strip() if i < len(instructions) else "",
+            "strength": strength_clean,
+            "dosage": dosage_clean,
+            "route": route_clean,
+            "frequency": freq_clean,
+            "duration": dur_clean,
+            "quantity": qty_clean,
+            "instructions": instr_clean,
         })
     return items
 
@@ -1798,9 +1817,9 @@ def doctor_consultation_workspace_view(request, appointment_id):
                         ip_address=client_ip
                     )
 
-                    # Also save draft prescription if items were provided
+                    # Also save draft prescription if items were provided and no prescription is already issued
                     med_names = request.POST.getlist("medication_name[]") or request.POST.getlist("medication_name")
-                    if any(m.strip() for m in med_names):
+                    if any(m.strip() for m in med_names) and not consultation.prescriptions.filter(status="ISSUED").exists():
                         rx_items = _extract_prescription_items_from_post(request)
                         rx_notes = request.POST.get("clinical_notes", "").strip()
                         existing_rx = consultation.prescriptions.filter(status="DRAFT").first()
@@ -1874,6 +1893,15 @@ def doctor_consultation_workspace_view(request, appointment_id):
                 messages.error(request, "Please start consultation before prescribing.")
                 return redirect(f"/doctor/consultation/{appointment_id}/")
 
+            # Duplicate Prevention: Block new drafts if prescription already issued
+            if consultation.prescriptions.filter(status="ISSUED").exists():
+                messages.info(
+                    request,
+                    "An official prescription has already been issued and locked for this encounter. "
+                    "To modify treatment, cancel the existing prescription with a clinical reason first."
+                )
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
             rx_items = _extract_prescription_items_from_post(request)
             rx_notes = request.POST.get("clinical_notes", "").strip()
 
@@ -1911,6 +1939,16 @@ def doctor_consultation_workspace_view(request, appointment_id):
         elif action == "issue_prescription":
             if not consultation:
                 messages.error(request, "Consultation must be active to issue a prescription.")
+                return redirect(f"/doctor/consultation/{appointment_id}/")
+
+            # Duplicate Submission / Idempotency Prevention
+            already_issued = consultation.prescriptions.filter(status="ISSUED").first()
+            if already_issued:
+                messages.info(
+                    request,
+                    f"Prescription #{already_issued.prescription_number} has already been issued for this consultation encounter. "
+                    "Duplicate submission prevented."
+                )
                 return redirect(f"/doctor/consultation/{appointment_id}/")
 
             rx_id = request.POST.get("prescription_id")
@@ -2050,6 +2088,27 @@ def doctor_consultation_workspace_view(request, appointment_id):
             elif rx.status == "CANCELLED":
                 cancelled_prescriptions.append(rx)
 
+    # Historical completed consultations for this patient (excluding current encounter)
+    previous_consultations = list(
+        Consultation.objects.filter(
+            patient_id=apt.patient_id,
+            status="COMPLETED"
+        ).exclude(id=consultation.id if consultation else -1)
+        .select_related("doctor__user", "appointment")
+        .order_by("-completed_at")[:5]
+    )
+
+    # Historical issued prescriptions for this patient (excluding current consultation)
+    patient_existing_prescriptions = list(
+        Prescription.objects.filter(
+            patient_id=apt.patient_id,
+            status="ISSUED"
+        ).exclude(consultation_id=consultation.id if consultation else -1)
+        .select_related("doctor__user")
+        .prefetch_related("items")
+        .order_by("-issued_at")[:5]
+    )
+
     context = {
         "title": f"Consultation Workspace | Dr. {request.user.username}",
         "appointment": apt,
@@ -2062,6 +2121,8 @@ def doctor_consultation_workspace_view(request, appointment_id):
         "draft_prescription": draft_prescription,
         "issued_prescriptions": issued_prescriptions,
         "cancelled_prescriptions": cancelled_prescriptions,
+        "previous_consultations": previous_consultations,
+        "patient_existing_prescriptions": patient_existing_prescriptions,
         "can_start": apt.status == "CONFIRMED" and not consultation,
         "is_in_progress": consultation is not None and consultation.status == "IN_PROGRESS",
         "is_completed": consultation is not None and consultation.status == "COMPLETED",
@@ -2666,4 +2727,49 @@ def admin_report_export_pdf_view(request):
     response = HttpResponse(pdf_bytes, content_type="application/pdf")
     response["Content-Disposition"] = f'attachment; filename="mediconnect_report_{date.today().isoformat()}.pdf"'
     return response
+
+
+def microservices_health_check_view(request):
+    """
+    Diagnostics endpoint verifying frontend-to-backend communication
+    across all 7 decoupled MediConnect microservices.
+    """
+    import httpx
+    from django.http import JsonResponse
+    from django.conf import settings
+
+    services = {
+        "identity": f"{settings.IDENTITY_SERVICE_URL}/health",
+        "patient_provider": f"{settings.PATIENT_PROVIDER_SERVICE_URL}/health",
+        "appointment": f"{settings.APPOINTMENT_SERVICE_URL}/health",
+        "clinical": f"{settings.CLINICAL_SERVICE_URL}/health",
+        "notification": f"{settings.NOTIFICATION_SERVICE_URL}/health",
+        "telehealth": f"{settings.TELEHEALTH_SERVICE_URL}/health",
+        "billing": f"{settings.BILLING_SERVICE_URL}/health",
+    }
+    
+    results = {}
+    with httpx.Client(timeout=3.0) as client:
+        for name, url in services.items():
+            try:
+                resp = client.get(url)
+                results[name] = {
+                    "url": url,
+                    "status_code": resp.status_code,
+                    "healthy": resp.status_code == 200,
+                }
+            except Exception as e:
+                results[name] = {
+                    "url": url,
+                    "error": str(e),
+                    "healthy": False,
+                }
+                
+    all_healthy = all(r.get("healthy", False) for r in results.values())
+    return JsonResponse({
+        "status": "healthy" if all_healthy else "degraded",
+        "frontend": "operational",
+        "services": results
+    }, status=200 if all_healthy else 503)
+
 

@@ -144,6 +144,8 @@ class ClinicalAuditLog(Base):
 
 # =============================================================================
 # Authoritatively Owned Models (Appointment Service)
+# Strictly decoupled: External entity IDs are unconstrained BigInteger logical references
+# with zero cross-database physical ForeignKeys or cross-boundary ORM relationships.
 # =============================================================================
 
 class DoctorSchedule(Base):
@@ -154,7 +156,7 @@ class DoctorSchedule(Base):
     __tablename__ = "doctor_schedules"
 
     id = Column(PK_BIGINT, primary_key=True, autoincrement=True)
-    doctor_id = Column(BigInteger, ForeignKey("doctor_profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    doctor_id = Column(BigInteger, nullable=False, index=True)
     weekday = Column(SmallInteger, nullable=False, index=True)  # 0=Monday, 6=Sunday
     start_time = Column(Time, nullable=False, index=True)
     end_time = Column(Time, nullable=False, index=True)
@@ -164,8 +166,6 @@ class DoctorSchedule(Base):
     is_active = Column(Boolean, default=True, nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
-
-    doctor = relationship("DoctorProfile")
 
     __table_args__ = (
         Index("idx_doc_sched_lookup", "doctor_id", "weekday", "is_active"),
@@ -182,7 +182,7 @@ class DoctorBreak(Base):
     __tablename__ = "doctor_breaks"
 
     id = Column(PK_BIGINT, primary_key=True, autoincrement=True)
-    doctor_id = Column(BigInteger, ForeignKey("doctor_profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    doctor_id = Column(BigInteger, nullable=False, index=True)
     weekday = Column(SmallInteger, nullable=True, index=True)  # NULL applies to all active days, or 0-6
     start_time = Column(Time, nullable=False)
     end_time = Column(Time, nullable=False)
@@ -192,8 +192,6 @@ class DoctorBreak(Base):
     is_active = Column(Boolean, default=True, nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
-
-    doctor = relationship("DoctorProfile")
 
     __table_args__ = (
         Index("idx_doc_breaks_lookup", "doctor_id", "is_active"),
@@ -208,12 +206,10 @@ class DoctorHoliday(Base):
     __tablename__ = "doctor_holidays"
 
     id = Column(PK_BIGINT, primary_key=True, autoincrement=True)
-    doctor_id = Column(BigInteger, ForeignKey("doctor_profiles.id", ondelete="CASCADE"), nullable=False)
+    doctor_id = Column(BigInteger, nullable=True)
     holiday_date = Column(Date, nullable=False, index=True)
     description = Column(String(255), default="Annual Leave / Public Holiday", nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-    doctor = relationship("DoctorProfile")
 
     __table_args__ = (
         UniqueConstraint("doctor_id", "holiday_date", name="uniq_doctor_holiday"),
@@ -228,15 +224,12 @@ class DoctorUnavailablePeriod(Base):
     __tablename__ = "doctor_unavailable_periods"
 
     id = Column(PK_BIGINT, primary_key=True, autoincrement=True)
-    doctor_id = Column(BigInteger, ForeignKey("doctor_profiles.id", ondelete="CASCADE"), nullable=False)
+    doctor_id = Column(BigInteger, nullable=False)
     start_datetime = Column(DateTime(timezone=True), nullable=False, index=True)
     end_datetime = Column(DateTime(timezone=True), nullable=False, index=True)
     reason = Column(String(255), default="", nullable=False)
-    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by_id = Column(BigInteger, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
-
-    doctor = relationship("DoctorProfile")
-    created_by = relationship("User")
 
     __table_args__ = (
         Index("idx_doc_unavail_range", "doctor_id", "start_datetime", "end_datetime"),
@@ -251,26 +244,20 @@ class Appointment(Base):
     __tablename__ = "appointments"
 
     id = Column(PK_BIGINT, primary_key=True, autoincrement=True)
-    patient_id = Column(BigInteger, ForeignKey("patient_profiles.id", ondelete="RESTRICT"), nullable=False, index=True)
-    doctor_id = Column(BigInteger, ForeignKey("doctor_profiles.id", ondelete="RESTRICT"), nullable=False, index=True)
+    patient_id = Column(BigInteger, nullable=False, index=True)
+    doctor_id = Column(BigInteger, nullable=False, index=True)
     appointment_date = Column(Date, nullable=False, index=True)
     start_time = Column(Time, nullable=False, index=True)
     end_time = Column(Time, nullable=False, index=True)
     appointment_type = Column(String(20), default="IN_PERSON", nullable=False, index=True)
     status = Column(String(20), default="CONFIRMED", nullable=False, index=True)
-    reason_for_visit = Column(Text, default="", nullable=False)
-    cancellation_reason = Column(Text, default="", nullable=False)
-    cancelled_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reason_for_visit = Column(Text, nullable=True)
+    cancellation_reason = Column(Text, default="", nullable=True)
+    cancelled_by_id = Column(BigInteger, nullable=True)
     cancelled_at = Column(DateTime(timezone=True), nullable=True)
-    created_by_id = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by_id = Column(BigInteger, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
-
-    patient = relationship("PatientProfile")
-    doctor = relationship("DoctorProfile")
-    cancelled_by = relationship("User", foreign_keys=[cancelled_by_id])
-    created_by = relationship("User", foreign_keys=[created_by_id])
-    consultation = relationship("Consultation", uselist=False)
 
     __table_args__ = (
         Index("idx_appointments_doc_date_stat", "doctor_id", "appointment_date", "status"),

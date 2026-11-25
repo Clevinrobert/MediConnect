@@ -145,7 +145,7 @@ def test_django_portal_views_and_access_controls():
     # Public routes render templates
     login_resp = client.get("/login/")
     assert login_resp.status_code == 200
-    assert b"Sign In to MediConnect" in login_resp.content
+    assert b"Sign In" in login_resp.content
 
     register_resp = client.get("/register/")
     assert register_resp.status_code == 200

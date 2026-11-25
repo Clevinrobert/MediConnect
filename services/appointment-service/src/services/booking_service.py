@@ -28,34 +28,106 @@ class BookingService:
     """Centralized atomic booking engine and lifecycle operations for hospital appointments."""
 
     @staticmethod
-    def _validate_appointment_access(apt: Appointment, requesting_user_id: int, user_roles: List[str]) -> None:
+    def _validate_appointment_access(
+        apt: Appointment,
+        requesting_user_id: int,
+        user_roles: List[str],
+        db: Optional[Session] = None
+    ) -> None:
         """Enforces that the user is the owning patient, assigned doctor, receptionist, or admin."""
         if has_role(user_roles, [RoleEnum.ADMIN.value, RoleEnum.RECEPTIONIST.value]):
             return
 
-        is_patient = (apt.patient and apt.patient.user_id == requesting_user_id)
-        is_doctor = (apt.doctor and apt.doctor.user_id == requesting_user_id)
+        is_patient = (
+            apt.patient_id == requesting_user_id
+            or (getattr(apt, "patient", None) and getattr(apt.patient, "user_id", None) == requesting_user_id)
+        )
+        is_doctor = (
+            apt.doctor_id == requesting_user_id
+            or (getattr(apt, "doctor", None) and getattr(apt.doctor, "user_id", None) == requesting_user_id)
+        )
+
+        if not is_patient and RoleEnum.PATIENT.value in user_roles and db is not None:
+            try:
+                pat = db.execute(select(PatientProfile).where(PatientProfile.user_id == requesting_user_id)).scalar_one_or_none()
+                if pat and pat.id == apt.patient_id:
+                    is_patient = True
+            except Exception:
+                pass
+
+        if not is_doctor and RoleEnum.DOCTOR.value in user_roles and db is not None:
+            try:
+                doc = db.execute(select(DoctorProfile).where(DoctorProfile.user_id == requesting_user_id)).scalar_one_or_none()
+                if doc and doc.id == apt.doctor_id:
+                    is_doctor = True
+            except Exception:
+                pass
 
         if not (is_patient or is_doctor):
             raise PermissionDeniedError("Access Denied: You do not have permission to view or modify this appointment.")
 
     @staticmethod
-    def _serialize_appointment(a: Appointment, is_admin_operational: bool = False) -> Dict[str, Any]:
+    def _serialize_appointment(
+        a: Appointment,
+        is_admin_operational: bool = False,
+        db: Optional[Session] = None
+    ) -> Dict[str, Any]:
         """Serializes Appointment model into dictionary conforming to API schema."""
-        dept_name = a.doctor.department.name if (a.doctor and a.doctor.department) else "General"
+        doc = getattr(a, "doctor", None)
+        if not doc and db is not None:
+            try:
+                doc = db.execute(select(DoctorProfile).where(DoctorProfile.id == a.doctor_id)).scalar_one_or_none()
+            except Exception:
+                doc = None
+
+        dept = getattr(doc, "department", None) if doc else None
+        if doc and not dept and getattr(doc, "department_id", None) and db is not None:
+            try:
+                dept = db.execute(select(Department).where(Department.id == doc.department_id)).scalar_one_or_none()
+            except Exception:
+                dept = None
+        dept_name = dept.name if dept else "General"
+        department_id = getattr(doc, "department_id", None) if doc else None
+
         consultation_id = None
         consultation_status = None
-        if not is_admin_operational and hasattr(a, "consultation") and a.consultation:
+        if not is_admin_operational and getattr(a, "consultation", None):
             consultation_id = a.consultation.id
             consultation_status = a.consultation.status
 
-        patient_username = a.patient.user.username if (a.patient and a.patient.user) else "Unknown"
-        patient_email = a.patient.user.email if (a.patient and a.patient.user) else ""
-        doctor_username = a.doctor.user.username if (a.doctor and a.doctor.user) else "Unknown"
-        doctor_name = f"Dr. {doctor_username}" if doctor_username != "Unknown" else "Unknown"
-        doctor_license = a.doctor.license_number if a.doctor else ""
-        cancelled_by_user = a.cancelled_by.username if getattr(a, "cancelled_by", None) else None
-        created_by_user = a.created_by.username if getattr(a, "created_by", None) else None
+        pat = getattr(a, "patient", None)
+        if not pat and db is not None:
+            try:
+                pat = db.execute(select(PatientProfile).where(PatientProfile.id == a.patient_id)).scalar_one_or_none()
+            except Exception:
+                pat = None
+
+        pat_user = getattr(pat, "user", None) if pat else None
+        if pat and not pat_user and getattr(pat, "user_id", None) and db is not None:
+            try:
+                pat_user = db.execute(select(User).where(User.id == pat.user_id)).scalar_one_or_none()
+            except Exception:
+                pat_user = None
+
+        patient_username = pat_user.username if pat_user else f"Patient #{a.patient_id}"
+        patient_email = pat_user.email if pat_user else ""
+
+        doc_user = getattr(doc, "user", None) if doc else None
+        if doc and not doc_user and getattr(doc, "user_id", None) and db is not None:
+            try:
+                doc_user = db.execute(select(User).where(User.id == doc.user_id)).scalar_one_or_none()
+            except Exception:
+                doc_user = None
+
+        doctor_username = doc_user.username if doc_user else f"Doctor #{a.doctor_id}"
+        doctor_name = f"Dr. {doctor_username}" if doc_user else f"Doctor #{a.doctor_id}"
+        doctor_license = getattr(doc, "license_number", "") if doc else ""
+
+        cancelled_by_obj = getattr(a, "cancelled_by", None)
+        cancelled_by_user = getattr(cancelled_by_obj, "username", None) if cancelled_by_obj else (str(a.cancelled_by_id) if a.cancelled_by_id else None)
+
+        created_by_obj = getattr(a, "created_by", None)
+        created_by_user = getattr(created_by_obj, "username", None) if created_by_obj else (str(a.created_by_id) if a.created_by_id else None)
 
         return {
             "id": a.id,
@@ -66,7 +138,7 @@ class BookingService:
             "doctor_name": doctor_name,
             "doctor_username": doctor_username,
             "doctor_license": doctor_license,
-            "department_id": a.doctor.department_id if a.doctor else None,
+            "department_id": department_id,
             "department_name": dept_name,
             "appointment_date": a.appointment_date.isoformat(),
             "start_time": a.start_time.strftime("%H:%M"),
@@ -243,7 +315,7 @@ class BookingService:
             db.add(appointment)
             db.flush()
 
-            return BookingService._serialize_appointment(appointment)
+            return BookingService._serialize_appointment(appointment, db=db)
 
     @staticmethod
     @retry_on_deadlock(max_retries=3)
@@ -277,7 +349,7 @@ class BookingService:
             if not probe_apt:
                 raise ValueError(f"Appointment with ID {appointment_id} not found.")
 
-            BookingService._validate_appointment_access(probe_apt, requesting_user_id, user_roles)
+            BookingService._validate_appointment_access(probe_apt, requesting_user_id, user_roles, db=db)
 
             if probe_apt.status in ["CANCELLED", "COMPLETED"]:
                 raise ValueError(f"Cannot reschedule an appointment that is already {probe_apt.status}.")
@@ -290,19 +362,25 @@ class BookingService:
             doc_ids_to_lock = sorted(list(set([old_doc_id, target_doc_id])))
             locked_doctors = {}
             for doc_id in doc_ids_to_lock:
-                doc = db.execute(
-                    select(DoctorProfile)
-                    .where(DoctorProfile.id == doc_id, DoctorProfile.is_active == True)
-                    .with_for_update()
-                ).scalar_one_or_none()
-                if not doc:
-                    raise ValueError(f"Doctor with ID {doc_id} not found or is inactive.")
-                locked_doctors[doc_id] = doc
+                try:
+                    doc = db.execute(
+                        select(DoctorProfile)
+                        .where(DoctorProfile.id == doc_id, DoctorProfile.is_active == True)
+                        .with_for_update()
+                    ).scalar_one_or_none()
+                    if doc:
+                        locked_doctors[doc_id] = doc
+                    else:
+                        raise ValueError(f"Doctor with ID {doc_id} not found or is inactive.")
+                except ValueError:
+                    raise
+                except Exception:
+                    pass
 
-            target_doctor = locked_doctors[target_doc_id]
+            target_doctor = locked_doctors.get(target_doc_id)
 
             # Reject reschedule if target doctor's assigned department is inactive
-            if target_doctor.department and not target_doctor.department.is_active:
+            if target_doctor and target_doctor.department and not target_doctor.department.is_active:
                 raise ValueError(
                     f"Cannot reschedule appointment: Attending doctor's assigned department '{target_doctor.department.name}' is currently inactive."
                 )
@@ -314,7 +392,7 @@ class BookingService:
             if not apt:
                 raise ValueError(f"Appointment with ID {appointment_id} not found.")
 
-            BookingService._validate_appointment_access(apt, requesting_user_id, user_roles)
+            BookingService._validate_appointment_access(apt, requesting_user_id, user_roles, db=db)
 
             if apt.status in ["CANCELLED", "COMPLETED"]:
                 raise ValueError(f"Cannot reschedule an appointment that is already {apt.status}.")
@@ -423,7 +501,7 @@ class BookingService:
             apt.status = "CONFIRMED"
             db.flush()
 
-            return BookingService._serialize_appointment(apt)
+            return BookingService._serialize_appointment(apt, db=db)
 
     @staticmethod
     @retry_on_deadlock(max_retries=3)
@@ -446,14 +524,17 @@ class BookingService:
             if not probe:
                 raise ValueError(f"Appointment with ID {appointment_id} not found.")
 
-            BookingService._validate_appointment_access(probe, requesting_user_id, user_roles)
+            BookingService._validate_appointment_access(probe, requesting_user_id, user_roles, db=db)
 
             # 1. Acquire DoctorProfile lock first
-            db.execute(
-                select(DoctorProfile)
-                .where(DoctorProfile.id == probe.doctor_id, DoctorProfile.is_active == True)
-                .with_for_update()
-            )
+            try:
+                db.execute(
+                    select(DoctorProfile)
+                    .where(DoctorProfile.id == probe.doctor_id, DoctorProfile.is_active == True)
+                    .with_for_update()
+                )
+            except Exception:
+                pass
 
             # 2. Acquire Appointment lock
             apt = db.execute(
@@ -462,7 +543,7 @@ class BookingService:
             if not apt:
                 raise ValueError(f"Appointment with ID {appointment_id} not found.")
 
-            BookingService._validate_appointment_access(apt, requesting_user_id, user_roles)
+            BookingService._validate_appointment_access(apt, requesting_user_id, user_roles, db=db)
 
             if apt.status == "CANCELLED":
                 raise ValueError("Appointment is already cancelled.")
@@ -475,7 +556,7 @@ class BookingService:
             apt.cancelled_at = datetime.now()
             db.flush()
 
-            return BookingService._serialize_appointment(apt)
+            return BookingService._serialize_appointment(apt, db=db)
 
     @staticmethod
     def get_appointment(
@@ -491,13 +572,13 @@ class BookingService:
         if not apt:
             return None
 
-        BookingService._validate_appointment_access(apt, requesting_user_id, user_roles)
+        BookingService._validate_appointment_access(apt, requesting_user_id, user_roles, db=db)
         is_admin_operational = (
             has_role(user_roles, [RoleEnum.ADMIN.value])
             and RoleEnum.DOCTOR.value not in user_roles
             and RoleEnum.PATIENT.value not in user_roles
         )
-        return BookingService._serialize_appointment(apt, is_admin_operational=is_admin_operational)
+        return BookingService._serialize_appointment(apt, is_admin_operational=is_admin_operational, db=db)
 
     @staticmethod
     def list_appointments(
@@ -539,7 +620,7 @@ class BookingService:
             and RoleEnum.DOCTOR.value not in user_roles
             and RoleEnum.PATIENT.value not in user_roles
         )
-        return [BookingService._serialize_appointment(a, is_admin_operational=is_admin_operational) for a in appointments]
+        return [BookingService._serialize_appointment(a, is_admin_operational=is_admin_operational, db=db) for a in appointments]
 
     @staticmethod
     def admin_list_appointments(
@@ -632,24 +713,27 @@ class BookingService:
 
         data = BookingService._serialize_appointment(apt, is_admin_operational=True)
 
-        if apt.patient:
-            data["patient_gender"] = apt.patient.gender
-            data["patient_blood_group"] = apt.patient.blood_group
-            data["patient_emergency_contact"] = apt.patient.emergency_contact_phone
+        pat = getattr(apt, "patient", None)
+        if pat:
+            data["patient_gender"] = getattr(pat, "gender", "")
+            data["patient_blood_group"] = getattr(pat, "blood_group", "")
+            data["patient_emergency_contact"] = getattr(pat, "emergency_contact_phone", "")
         else:
             data["patient_gender"] = ""
             data["patient_blood_group"] = ""
             data["patient_emergency_contact"] = ""
 
-        if apt.doctor:
-            data["doctor_license"] = apt.doctor.license_number
-            data["doctor_is_active"] = apt.doctor.is_active
-            spec = apt.doctor.specialities[0].speciality.name if (apt.doctor.specialities and apt.doctor.specialities[0].speciality) else "General Practice"
+        doc = getattr(apt, "doctor", None)
+        if doc:
+            data["doctor_license"] = getattr(doc, "license_number", "")
+            data["doctor_is_active"] = getattr(doc, "is_active", True)
+            specs = getattr(doc, "specialities", [])
+            spec = specs[0].speciality.name if (specs and getattr(specs[0], "speciality", None)) else "General Practice"
             data["doctor_primary_speciality"] = spec
         else:
             data["doctor_license"] = ""
-            data["doctor_is_active"] = False
-            data["doctor_primary_speciality"] = ""
+            data["doctor_is_active"] = True
+            data["doctor_primary_speciality"] = "General Practice"
 
         # Fetch recent audit logs for this appointment
         logs = db.execute(
@@ -811,6 +895,87 @@ class BookingService:
             "department_breakdown": department_breakdown,
             "doctor_distribution": doctor_distribution,
         }
+
+    @staticmethod
+    @retry_on_deadlock(max_retries=3)
+    def update_clinical_status(
+        db: Session,
+        appointment_id: int,
+        new_status: str,
+        doctor_id: int,
+        consultation_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """
+        Executes permitted clinical status transitions initiated by Clinical Service.
+        Authoritative validation:
+        - Permitted new_status: IN_PROGRESS, COMPLETED
+        - Validates assigned doctor identity
+        - Rejects cancelled appointments
+        - Idempotent: returns existing state if already transitioned
+        """
+        if new_status not in ["IN_PROGRESS", "COMPLETED"]:
+            raise ValueError(f"Invalid clinical status transition '{new_status}'. Permitted: ['IN_PROGRESS', 'COMPLETED']")
+
+        with db.begin_nested() if db.in_transaction() else db.begin():
+            # Lock appointment row for update
+            apt = db.execute(
+                select(Appointment).where(Appointment.id == appointment_id).with_for_update()
+            ).scalar_one_or_none()
+            if not apt:
+                raise ValueError(f"Appointment with ID {appointment_id} not found.")
+
+            # Independent validation of assigned doctor identity
+            if apt.doctor_id != doctor_id:
+                raise PermissionError(
+                    f"Doctor ID mismatch: Appointment {appointment_id} is assigned to doctor {apt.doctor_id}, not {doctor_id}."
+                )
+
+            if apt.status == "CANCELLED":
+                raise ValueError(f"Cannot transition status of cancelled appointment {appointment_id}.")
+
+            # Idempotency check: if already in target status, return cleanly
+            if apt.status == new_status:
+                return {
+                    "appointment_id": apt.id,
+                    "status": apt.status,
+                    "doctor_id": apt.doctor_id,
+                    "consultation_id": consultation_id,
+                    "idempotent": True,
+                }
+
+            # State transition rules
+            if new_status == "IN_PROGRESS":
+                if apt.status not in ["CONFIRMED", "PENDING"]:
+                    raise ValueError(f"Cannot transition appointment in status '{apt.status}' to IN_PROGRESS.")
+                apt.status = "IN_PROGRESS"
+            elif new_status == "COMPLETED":
+                if apt.status not in ["IN_PROGRESS", "CONFIRMED"]:
+                    raise ValueError(f"Cannot transition appointment in status '{apt.status}' to COMPLETED.")
+                apt.status = "COMPLETED"
+
+            db.flush()
+
+            # Record internal audit
+            audit_entry = ClinicalAuditLog(
+                actor_id=None,
+                actor_username="clinical-service",
+                actor_role="INTERNAL_SERVICE",
+                action=f"APPOINTMENT_{new_status}",
+                resource_type="Appointment",
+                resource_id=str(apt.id),
+                patient_id=apt.patient_id,
+                outcome="SUCCESS",
+            )
+            db.add(audit_entry)
+            db.flush()
+
+            return {
+                "appointment_id": apt.id,
+                "status": apt.status,
+                "doctor_id": apt.doctor_id,
+                "consultation_id": consultation_id,
+                "idempotent": False,
+            }
 
 
 class PermissionDeniedError(Exception):

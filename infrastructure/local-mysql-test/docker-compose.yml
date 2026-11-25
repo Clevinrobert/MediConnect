@@ -1,0 +1,37 @@
+name: mediconnect-mysql84-test
+
+services:
+  mysql-test:
+    image: mysql:8.4
+    container_name: mediconnect-mysql84-test
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: RootPassword2026!
+      MYSQL_DATABASE: mediconnect_integration_test
+      MYSQL_USER: mediconnect_test_user
+      MYSQL_PASSWORD: TestAppointmentPassword2026!
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mediconnect_mysql84_test_data:/var/lib/mysql
+      - ./init:/docker-entrypoint-initdb.d:ro
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "mediconnect_test_user", "-pTestAppointmentPassword2026!"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - mediconnect_mysql84_test_network
+
+volumes:
+  mediconnect_mysql84_test_data:
+    name: mediconnect_mysql84_test_data
+
+networks:
+  mediconnect_mysql84_test_network:
+    name: mediconnect_mysql84_test_network
+

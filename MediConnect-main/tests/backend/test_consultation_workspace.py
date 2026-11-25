@@ -20,6 +20,7 @@ from apps.core.models import (
     ConsultationAmendment,
     Prescription,
     PrescriptionItem,
+    PrescriptionDocument,
 )
 from shared.permissions.rbac import RoleEnum
 
@@ -69,6 +70,7 @@ def workspace_fixture():
     consultation = Consultation.objects.filter(appointment_id=apt.id).first()
     if consultation:
         for rx in Prescription.objects.filter(consultation=consultation):
+            PrescriptionDocument.objects.filter(prescription=rx).delete()
             PrescriptionItem.objects.filter(prescription=rx).delete()
             rx.delete()
         ConsultationAmendment.objects.filter(consultation=consultation).delete()
