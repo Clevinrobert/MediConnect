@@ -17,7 +17,7 @@ The deployment flow applies core infrastructure with Kubernetes workloads disabl
 ## One-time Azure setup
 
 1. Create the Terraform state resource group, Storage Account, and blob container before running the pipeline. Enable blob versioning or soft delete for recovery. Use a different state key for each environment.
-2. Create an Azure Resource Manager service connection named for `AZURE_SERVICE_CONNECTION`. Workload identity federation is recommended. Grant it `Contributor` and `User Access Administrator` on the subscription or target scope so Terraform can create resources and role assignments. Grant `Storage Blob Data Contributor` on the state Storage Account. Grant `AcrPush` on the target registry if the deployment identity does not inherit it from its broader scope.
+2. Create an Azure Resource Manager service connection named `mediconnect-azure` (or enter its exact name in the `azureServiceConnection` pipeline parameter when queueing a deployment). The service connection is referenced at compile time, so do not configure it as a variable-group value. Authorize this pipeline to use the connection when Azure DevOps prompts. Workload identity federation is recommended. Grant it `Contributor` and `User Access Administrator` on the subscription or target scope so Terraform can create resources and role assignments. Grant `Storage Blob Data Contributor` on the state Storage Account. Grant `AcrPush` on the target registry if the deployment identity does not inherit it from its broader scope.
 3. Create these variable groups in Azure DevOps Library:
    - `mediconnect-azure-dev`
    - `mediconnect-azure-staging`
@@ -27,7 +27,6 @@ The deployment flow applies core infrastructure with Kubernetes workloads disabl
 
    | Variable | Value |
    | --- | --- |
-   | `AZURE_SERVICE_CONNECTION` | Exact Azure DevOps service connection name |
    | `TF_STATE_RG` | State Storage Account resource group |
    | `TF_STATE_SA` | State Storage Account name |
    | `TF_STATE_CONTAINER` | Blob container name, for example `tfstate` |
