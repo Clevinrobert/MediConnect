@@ -1,13 +1,19 @@
 # =============================================================================
 # MediConnect Patient & Provider Service - Production Dockerfile
-# Multi-stage base inheritance, minimal attack-surface, non-root execution
+# Self-contained Python image with service dependencies and non-root execution
 # =============================================================================
 
-FROM mediconnect-base:latest
+FROM python:3.11-slim
+
+RUN groupadd --gid 10001 appgroup && useradd --uid 10001 --gid appgroup --create-home --shell /usr/sbin/nologin appuser
 
 WORKDIR /app
 
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
+
 COPY src/ /app/src/
+RUN chown -R appuser:appgroup /app
 
 USER appuser
 

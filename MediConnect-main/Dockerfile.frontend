@@ -3,9 +3,14 @@
 # Production WSGI (Gunicorn) + WhiteNoise Static Assets + Non-Root Execution (Port 8080)
 # =============================================================================
 
-FROM mediconnect-base:latest
+FROM python:3.11-slim
+
+RUN groupadd --gid 10001 appgroup && useradd --uid 10001 --gid appgroup --create-home --shell /usr/sbin/nologin appuser
 
 WORKDIR /app
+
+COPY backend/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
 
 # Configure environment so Python and pip discover user-installed and system packages
 ENV PATH=/home/appuser/.local/bin:$PATH \
@@ -15,12 +20,6 @@ ENV PATH=/home/appuser/.local/bin:$PATH \
     PORT=8080 \
     SERVICE_PORT=8080 \
     SERVICE_HOST=0.0.0.0
-
-# Switch to root to install production WSGI/Static libraries and configure permissions
-USER root
-
-# Install Gunicorn WSGI server and WhiteNoise static asset engine
-RUN pip install --no-cache-dir gunicorn whitenoise
 
 # Copy application layers
 COPY backend/ /app/backend/
