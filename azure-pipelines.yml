@@ -8,6 +8,7 @@ trigger:
       - develop
       - main
       - feature/*
+      - codex/*
       - releases/*
   paths:
     exclude:
@@ -20,6 +21,7 @@ pr:
       - develop
       - main
       - feature/*
+      - codex/*
 
 parameters:
   - name: targetEnvironment

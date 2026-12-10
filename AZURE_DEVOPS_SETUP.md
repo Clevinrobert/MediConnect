@@ -1,6 +1,6 @@
 # Azure DevOps pipeline setup
 
-The root [azure-pipelines.yml](azure-pipelines.yml) runs CI on `feature/*`, `develop`, `main`, `releases/*`, and pull requests targeting `feature/*`, `develop`, or `main`. CI validates Terraform, runs the Python service and Django portal checks, and builds all eight Docker images without pushing them.
+The root [azure-pipelines.yml](azure-pipelines.yml) runs CI on `feature/*`, `codex/*`, `develop`, `main`, `releases/*`, and pull requests targeting `feature/*`, `codex/*`, `develop`, or `main`. CI validates Terraform, runs the Python service and Django portal checks, and builds all eight Docker images without pushing them.
 
 Azure deployment is opt-in when queueing a run. Set `targetEnvironment` to `dev`, `staging`, or `prod`; the default `none` runs CI only. Deployments are constrained to these branches:
 
