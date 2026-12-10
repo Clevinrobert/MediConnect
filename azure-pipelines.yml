@@ -206,7 +206,26 @@ stages:
   - stage: TerraformInfraPhase1
     displayName: Provision Azure infrastructure and ACR
     dependsOn: ValidateAndTest
-    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), ne('${{ parameters.targetEnvironment }}', 'none'), or(and(eq('${{ parameters.targetEnvironment }}', 'dev'), eq(variables['Build.SourceBranch'], 'refs/heads/develop')), and(eq('${{ parameters.targetEnvironment }}', 'staging'), startsWith(variables['Build.SourceBranch'], 'refs/heads/releases/')), and(eq('${{ parameters.targetEnvironment }}', 'prod'), eq(variables['Build.SourceBranch'], 'refs/heads/main')))
+    condition: >-
+      and(
+        succeeded(),
+        ne(variables['Build.Reason'], 'PullRequest'),
+        ne('${{ parameters.targetEnvironment }}', 'none'),
+        or(
+          and(
+            eq('${{ parameters.targetEnvironment }}', 'dev'),
+            eq(variables['Build.SourceBranch'], 'refs/heads/develop')
+          ),
+          and(
+            eq('${{ parameters.targetEnvironment }}', 'staging'),
+            startsWith(variables['Build.SourceBranch'], 'refs/heads/releases/')
+          ),
+          and(
+            eq('${{ parameters.targetEnvironment }}', 'prod'),
+            eq(variables['Build.SourceBranch'], 'refs/heads/main')
+          )
+        )
+      )
     jobs:
       - deployment: ApproveEnvironment
         displayName: Environment approval gate
