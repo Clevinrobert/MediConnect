@@ -34,6 +34,11 @@ parameters:
       - staging
       - prod
 
+  - name: azureServiceConnection
+    displayName: Azure Resource Manager service connection
+    type: string
+    default: mediconnect-azure
+
   - name: runDbMigrations
     displayName: Run database bootstrap and migrations after deployment
     type: boolean
@@ -203,31 +208,31 @@ stages:
 
   # The branch/environment mapping is deliberate: dev=develop, staging=releases/*,
   # prod=main. All deployment stages are skipped for PRs and targetEnvironment=none.
-  - stage: TerraformInfraPhase1
-    displayName: Provision Azure infrastructure and ACR
-    dependsOn: ValidateAndTest
-    condition: >-
-      and(
-        succeeded(),
-        ne(variables['Build.Reason'], 'PullRequest'),
-        ne('${{ parameters.targetEnvironment }}', 'none'),
-        or(
-          and(
-            eq('${{ parameters.targetEnvironment }}', 'dev'),
-            eq(variables['Build.SourceBranch'], 'refs/heads/develop')
-          ),
-          and(
-            eq('${{ parameters.targetEnvironment }}', 'staging'),
-            startsWith(variables['Build.SourceBranch'], 'refs/heads/releases/')
-          ),
-          and(
-            eq('${{ parameters.targetEnvironment }}', 'prod'),
-            eq(variables['Build.SourceBranch'], 'refs/heads/main')
+  - ${{ if ne(parameters.targetEnvironment, 'none') }}:
+    - stage: TerraformInfraPhase1
+      displayName: Provision Azure infrastructure and ACR
+      dependsOn: ValidateAndTest
+      condition: >-
+        and(
+          succeeded(),
+          ne(variables['Build.Reason'], 'PullRequest'),
+          ne('${{ parameters.targetEnvironment }}', 'none'),
+          or(
+            and(
+              eq('${{ parameters.targetEnvironment }}', 'dev'),
+              eq(variables['Build.SourceBranch'], 'refs/heads/develop')
+            ),
+            and(
+              eq('${{ parameters.targetEnvironment }}', 'staging'),
+              startsWith(variables['Build.SourceBranch'], 'refs/heads/releases/')
+            ),
+            and(
+              eq('${{ parameters.targetEnvironment }}', 'prod'),
+              eq(variables['Build.SourceBranch'], 'refs/heads/main')
+            )
           )
         )
-      )
-    jobs:
-      - ${{ if ne(parameters.targetEnvironment, 'none') }}:
+      jobs:
         - deployment: ApproveEnvironment
           displayName: Environment approval gate
           environment: mediconnect-${{ parameters.targetEnvironment }}
@@ -240,210 +245,209 @@ stages:
                   - bash: echo "Approved to deploy MediConnect to ${{ parameters.targetEnvironment }}"
                     displayName: Confirm gated deployment
 
-      - job: ApplyCoreInfra
-        displayName: Terraform apply (workloads disabled)
-        ${{ if ne(parameters.targetEnvironment, 'none') }}:
+        - job: ApplyCoreInfra
+          displayName: Terraform apply (workloads disabled)
           dependsOn: ApproveEnvironment
-        pool:
-          vmImage: $(vmImageName)
-        steps:
-          - checkout: self
-          - task: AzureCLI@2
-            name: tfInfra
-            displayName: Initialize remote state and apply core infrastructure
-            inputs:
-              azureSubscription: $(AZURE_SERVICE_CONNECTION)
-              scriptType: bash
-              scriptLocation: inlineScript
-              addSpnToEnvironment: true
-              inlineScript: |
-                set -euo pipefail
-                export ARM_CLIENT_ID="$servicePrincipalId"
-                export ARM_OIDC_TOKEN="${idToken:-}"
-                export ARM_CLIENT_SECRET="${servicePrincipalKey:-}"
-                export ARM_TENANT_ID="$tenantId"
-                az account show --query id -o tsv > /tmp/arm_subscription_id
-                read -r ARM_SUBSCRIPTION_ID < /tmp/arm_subscription_id
-                export ARM_SUBSCRIPTION_ID ARM_USE_AZUREAD=true
-                if [[ -n "$ARM_OIDC_TOKEN" ]]; then export ARM_USE_OIDC=true; fi
+          pool:
+            vmImage: $(vmImageName)
+          steps:
+            - checkout: self
+            - task: AzureCLI@2
+              name: tfInfra
+              displayName: Initialize remote state and apply core infrastructure
+              inputs:
+                azureSubscription: ${{ parameters.azureServiceConnection }}
+                scriptType: bash
+                scriptLocation: inlineScript
+                addSpnToEnvironment: true
+                inlineScript: |
+                  set -euo pipefail
+                  export ARM_CLIENT_ID="$servicePrincipalId"
+                  export ARM_OIDC_TOKEN="${idToken:-}"
+                  export ARM_CLIENT_SECRET="${servicePrincipalKey:-}"
+                  export ARM_TENANT_ID="$tenantId"
+                  az account show --query id -o tsv > /tmp/arm_subscription_id
+                  read -r ARM_SUBSCRIPTION_ID < /tmp/arm_subscription_id
+                  export ARM_SUBSCRIPTION_ID ARM_USE_AZUREAD=true
+                  if [[ -n "$ARM_OIDC_TOKEN" ]]; then export ARM_USE_OIDC=true; fi
 
-                cd "$(tfWorkingDir)"
-                cat > ci-backend.tf <<'EOF'
-                terraform {
-                  backend "azurerm" {}
-                }
-                EOF
-                trap 'rm -f ci-backend.tf tfplan' EXIT
-                terraform init -input=false \
-                  -backend-config="resource_group_name=$(TF_STATE_RG)" \
-                  -backend-config="storage_account_name=$(TF_STATE_SA)" \
-                  -backend-config="container_name=$(TF_STATE_CONTAINER)" \
-                  -backend-config="key=$(TF_STATE_KEY)" \
-                  -backend-config="use_azuread_auth=true"
+                  cd "$(tfWorkingDir)"
+                  cat > ci-backend.tf <<'EOF'
+                  terraform {
+                    backend "azurerm" {}
+                  }
+                  EOF
+                  trap 'rm -f ci-backend.tf tfplan' EXIT
+                  terraform init -input=false \
+                    -backend-config="resource_group_name=$(TF_STATE_RG)" \
+                    -backend-config="storage_account_name=$(TF_STATE_SA)" \
+                    -backend-config="container_name=$(TF_STATE_CONTAINER)" \
+                    -backend-config="key=$(TF_STATE_KEY)" \
+                    -backend-config="use_azuread_auth=true"
 
-                EXTRA_VARS=()
-                if [[ -n "${NAME_SUFFIX:-}" ]]; then EXTRA_VARS+=(-var="name_suffix=${NAME_SUFFIX}"); fi
-                if [[ -n "${MONITOR_ALERT_EMAIL:-}" ]]; then EXTRA_VARS+=(-var="monitor_alert_email=${MONITOR_ALERT_EMAIL}"); fi
-                # Keep existing workloads and their current image during the
-                # infrastructure phase; only a fresh state starts with them off.
-                DEPLOY_WORKLOADS=false
-                if terraform state list | grep -q '^module\.k8s_app\[0\]\.'; then
-                  DEPLOY_WORKLOADS=true
-                  terraform output -raw image_tag > /tmp/current_image_tag
-                  read -r CURRENT_IMAGE_TAG < /tmp/current_image_tag
-                  EXTRA_VARS+=(-var="image_tag=${CURRENT_IMAGE_TAG}")
-                fi
-                terraform plan -input=false -no-color -out=tfplan \
-                  -var-file="environments/${{ parameters.targetEnvironment }}.tfvars" \
-                  -var="environment=${{ parameters.targetEnvironment }}" \
-                  -var="deploy_k8s_workloads=${DEPLOY_WORKLOADS}" \
-                  "${EXTRA_VARS[@]}"
-                terraform apply -input=false -auto-approve tfplan
+                  EXTRA_VARS=()
+                  if [[ -n "${NAME_SUFFIX:-}" ]]; then EXTRA_VARS+=(-var="name_suffix=${NAME_SUFFIX}"); fi
+                  if [[ -n "${MONITOR_ALERT_EMAIL:-}" ]]; then EXTRA_VARS+=(-var="monitor_alert_email=${MONITOR_ALERT_EMAIL}"); fi
+                  # Keep existing workloads and their current image during the
+                  # infrastructure phase; only a fresh state starts with them off.
+                  DEPLOY_WORKLOADS=false
+                  if terraform state list | grep -q '^module\.k8s_app\[0\]\.'; then
+                    DEPLOY_WORKLOADS=true
+                    terraform output -raw image_tag > /tmp/current_image_tag
+                    read -r CURRENT_IMAGE_TAG < /tmp/current_image_tag
+                    EXTRA_VARS+=(-var="image_tag=${CURRENT_IMAGE_TAG}")
+                  fi
+                  terraform plan -input=false -no-color -out=tfplan \
+                    -var-file="environments/${{ parameters.targetEnvironment }}.tfvars" \
+                    -var="environment=${{ parameters.targetEnvironment }}" \
+                    -var="deploy_k8s_workloads=${DEPLOY_WORKLOADS}" \
+                    "${EXTRA_VARS[@]}"
+                  terraform apply -input=false -auto-approve tfplan
 
-                terraform output -raw acr_name > /tmp/acr_name
-                terraform output -raw acr_login_server > /tmp/acr_login_server
-                terraform output -raw resource_group_name > /tmp/rg_name
-                terraform output -raw aks_cluster_name > /tmp/aks_name
-                read -r ACR_NAME < /tmp/acr_name
-                read -r ACR_LOGIN_SERVER < /tmp/acr_login_server
-                read -r RG_NAME < /tmp/rg_name
-                read -r AKS_NAME < /tmp/aks_name
-                echo "##vso[task.setvariable variable=ACR_NAME;isOutput=true]${ACR_NAME}"
-                echo "##vso[task.setvariable variable=ACR_LOGIN_SERVER;isOutput=true]${ACR_LOGIN_SERVER}"
-                echo "##vso[task.setvariable variable=RG_NAME;isOutput=true]${RG_NAME}"
-                echo "##vso[task.setvariable variable=AKS_NAME;isOutput=true]${AKS_NAME}"
+                  terraform output -raw acr_name > /tmp/acr_name
+                  terraform output -raw acr_login_server > /tmp/acr_login_server
+                  terraform output -raw resource_group_name > /tmp/rg_name
+                  terraform output -raw aks_cluster_name > /tmp/aks_name
+                  read -r ACR_NAME < /tmp/acr_name
+                  read -r ACR_LOGIN_SERVER < /tmp/acr_login_server
+                  read -r RG_NAME < /tmp/rg_name
+                  read -r AKS_NAME < /tmp/aks_name
+                  echo "##vso[task.setvariable variable=ACR_NAME;isOutput=true]${ACR_NAME}"
+                  echo "##vso[task.setvariable variable=ACR_LOGIN_SERVER;isOutput=true]${ACR_LOGIN_SERVER}"
+                  echo "##vso[task.setvariable variable=RG_NAME;isOutput=true]${RG_NAME}"
+                  echo "##vso[task.setvariable variable=AKS_NAME;isOutput=true]${AKS_NAME}"
 
-  - stage: BuildAndPushImages
-    displayName: Build and push immutable images to ACR
-    dependsOn: TerraformInfraPhase1
-    condition: succeeded()
-    variables:
-      ACR_NAME: $[ stageDependencies.TerraformInfraPhase1.ApplyCoreInfra.outputs['tfInfra.ACR_NAME'] ]
-      ACR_LOGIN_SERVER: $[ stageDependencies.TerraformInfraPhase1.ApplyCoreInfra.outputs['tfInfra.ACR_LOGIN_SERVER'] ]
-    jobs:
-      - job: BuildServiceImage
-        displayName: Build and push service images
-        pool:
-          vmImage: $(vmImageName)
-        strategy:
-          maxParallel: 4
-          matrix:
-            identity_service:
-              IMAGE_NAME: identity-service
-              BUILD_CONTEXT: services/identity-service
-              DOCKERFILE_PATH: services/identity-service/Dockerfile
-            patient_provider_service:
-              IMAGE_NAME: patient-provider-service
-              BUILD_CONTEXT: services/patient-provider-service
-              DOCKERFILE_PATH: services/patient-provider-service/Dockerfile
-            appointment_service:
-              IMAGE_NAME: appointment-service
-              BUILD_CONTEXT: services/appointment-service
-              DOCKERFILE_PATH: services/appointment-service/Dockerfile
-            clinical_service:
-              IMAGE_NAME: clinical-service
-              BUILD_CONTEXT: services/clinical-service
-              DOCKERFILE_PATH: services/clinical-service/Dockerfile
-            notification_service:
-              IMAGE_NAME: notification-service
-              BUILD_CONTEXT: services/notification-service
-              DOCKERFILE_PATH: services/notification-service/Dockerfile
-            telehealth_service:
-              IMAGE_NAME: telehealth-service
-              BUILD_CONTEXT: services/telehealth-service
-              DOCKERFILE_PATH: services/telehealth-service/Dockerfile
-            billing_service:
-              IMAGE_NAME: billing-service
-              BUILD_CONTEXT: services/billing-service
-              DOCKERFILE_PATH: services/billing-service/Dockerfile
-            frontend_portal:
-              IMAGE_NAME: frontend-portal
-              BUILD_CONTEXT: MediConnect-main
-              DOCKERFILE_PATH: MediConnect-main/Dockerfile.frontend
-        steps:
-          - checkout: self
-          - task: AzureCLI@2
-            displayName: Push $(IMAGE_NAME):$(imageTag)
-            inputs:
-              azureSubscription: $(AZURE_SERVICE_CONNECTION)
-              scriptType: bash
-              scriptLocation: inlineScript
-              inlineScript: |
-                set -euo pipefail
-                az acr login --name "$(ACR_NAME)"
-                IMAGE_URI="$(ACR_LOGIN_SERVER)/$(IMAGE_NAME):$(imageTag)"
-                docker build --platform linux/amd64 \
-                  --tag "${IMAGE_URI}" \
-                  --file "$(Build.SourcesDirectory)/$(DOCKERFILE_PATH)" \
-                  "$(Build.SourcesDirectory)/$(BUILD_CONTEXT)"
-                docker push "${IMAGE_URI}"
+    - stage: BuildAndPushImages
+      displayName: Build and push immutable images to ACR
+      dependsOn: TerraformInfraPhase1
+      condition: succeeded()
+      variables:
+        ACR_NAME: $[ stageDependencies.TerraformInfraPhase1.ApplyCoreInfra.outputs['tfInfra.ACR_NAME'] ]
+        ACR_LOGIN_SERVER: $[ stageDependencies.TerraformInfraPhase1.ApplyCoreInfra.outputs['tfInfra.ACR_LOGIN_SERVER'] ]
+      jobs:
+        - job: BuildServiceImage
+          displayName: Build and push service images
+          pool:
+            vmImage: $(vmImageName)
+          strategy:
+            maxParallel: 4
+            matrix:
+              identity_service:
+                IMAGE_NAME: identity-service
+                BUILD_CONTEXT: services/identity-service
+                DOCKERFILE_PATH: services/identity-service/Dockerfile
+              patient_provider_service:
+                IMAGE_NAME: patient-provider-service
+                BUILD_CONTEXT: services/patient-provider-service
+                DOCKERFILE_PATH: services/patient-provider-service/Dockerfile
+              appointment_service:
+                IMAGE_NAME: appointment-service
+                BUILD_CONTEXT: services/appointment-service
+                DOCKERFILE_PATH: services/appointment-service/Dockerfile
+              clinical_service:
+                IMAGE_NAME: clinical-service
+                BUILD_CONTEXT: services/clinical-service
+                DOCKERFILE_PATH: services/clinical-service/Dockerfile
+              notification_service:
+                IMAGE_NAME: notification-service
+                BUILD_CONTEXT: services/notification-service
+                DOCKERFILE_PATH: services/notification-service/Dockerfile
+              telehealth_service:
+                IMAGE_NAME: telehealth-service
+                BUILD_CONTEXT: services/telehealth-service
+                DOCKERFILE_PATH: services/telehealth-service/Dockerfile
+              billing_service:
+                IMAGE_NAME: billing-service
+                BUILD_CONTEXT: services/billing-service
+                DOCKERFILE_PATH: services/billing-service/Dockerfile
+              frontend_portal:
+                IMAGE_NAME: frontend-portal
+                BUILD_CONTEXT: MediConnect-main
+                DOCKERFILE_PATH: MediConnect-main/Dockerfile.frontend
+          steps:
+            - checkout: self
+            - task: AzureCLI@2
+              displayName: Push $(IMAGE_NAME):$(imageTag)
+              inputs:
+                azureSubscription: ${{ parameters.azureServiceConnection }}
+                scriptType: bash
+                scriptLocation: inlineScript
+                inlineScript: |
+                  set -euo pipefail
+                  az acr login --name "$(ACR_NAME)"
+                  IMAGE_URI="$(ACR_LOGIN_SERVER)/$(IMAGE_NAME):$(imageTag)"
+                  docker build --platform linux/amd64 \
+                    --tag "${IMAGE_URI}" \
+                    --file "$(Build.SourcesDirectory)/$(DOCKERFILE_PATH)" \
+                    "$(Build.SourcesDirectory)/$(BUILD_CONTEXT)"
+                  docker push "${IMAGE_URI}"
 
-  - stage: DeployToAKS
-    displayName: Deploy workloads and verify AKS rollout
-    dependsOn:
-      - TerraformInfraPhase1
-      - BuildAndPushImages
-    condition: succeeded()
-    variables:
-      RG_NAME: $[ stageDependencies.TerraformInfraPhase1.ApplyCoreInfra.outputs['tfInfra.RG_NAME'] ]
-      AKS_NAME: $[ stageDependencies.TerraformInfraPhase1.ApplyCoreInfra.outputs['tfInfra.AKS_NAME'] ]
-    jobs:
-      - job: DeployMediConnect
-        displayName: Enable Kubernetes workloads and deploy $(imageTag)
-        pool:
-          vmImage: $(vmImageName)
-        steps:
-          - checkout: self
-          - task: AzureCLI@2
-            displayName: Terraform apply, database bootstrap, and rollout check
-            inputs:
-              azureSubscription: $(AZURE_SERVICE_CONNECTION)
-              scriptType: bash
-              scriptLocation: inlineScript
-              addSpnToEnvironment: true
-              inlineScript: |
-                set -euo pipefail
-                export ARM_CLIENT_ID="$servicePrincipalId"
-                export ARM_OIDC_TOKEN="${idToken:-}"
-                export ARM_CLIENT_SECRET="${servicePrincipalKey:-}"
-                export ARM_TENANT_ID="$tenantId"
-                az account show --query id -o tsv > /tmp/arm_subscription_id
-                read -r ARM_SUBSCRIPTION_ID < /tmp/arm_subscription_id
-                export ARM_SUBSCRIPTION_ID ARM_USE_AZUREAD=true
-                if [[ -n "$ARM_OIDC_TOKEN" ]]; then export ARM_USE_OIDC=true; fi
+    - stage: DeployToAKS
+      displayName: Deploy workloads and verify AKS rollout
+      dependsOn:
+        - TerraformInfraPhase1
+        - BuildAndPushImages
+      condition: succeeded()
+      variables:
+        RG_NAME: $[ stageDependencies.TerraformInfraPhase1.ApplyCoreInfra.outputs['tfInfra.RG_NAME'] ]
+        AKS_NAME: $[ stageDependencies.TerraformInfraPhase1.ApplyCoreInfra.outputs['tfInfra.AKS_NAME'] ]
+      jobs:
+        - job: DeployMediConnect
+          displayName: Enable Kubernetes workloads and deploy $(imageTag)
+          pool:
+            vmImage: $(vmImageName)
+          steps:
+            - checkout: self
+            - task: AzureCLI@2
+              displayName: Terraform apply, database bootstrap, and rollout check
+              inputs:
+                azureSubscription: ${{ parameters.azureServiceConnection }}
+                scriptType: bash
+                scriptLocation: inlineScript
+                addSpnToEnvironment: true
+                inlineScript: |
+                  set -euo pipefail
+                  export ARM_CLIENT_ID="$servicePrincipalId"
+                  export ARM_OIDC_TOKEN="${idToken:-}"
+                  export ARM_CLIENT_SECRET="${servicePrincipalKey:-}"
+                  export ARM_TENANT_ID="$tenantId"
+                  az account show --query id -o tsv > /tmp/arm_subscription_id
+                  read -r ARM_SUBSCRIPTION_ID < /tmp/arm_subscription_id
+                  export ARM_SUBSCRIPTION_ID ARM_USE_AZUREAD=true
+                  if [[ -n "$ARM_OIDC_TOKEN" ]]; then export ARM_USE_OIDC=true; fi
 
-                cd "$(tfWorkingDir)"
-                cat > ci-backend.tf <<'EOF'
-                terraform {
-                  backend "azurerm" {}
-                }
-                EOF
-                trap 'rm -f ci-backend.tf tfplan' EXIT
-                terraform init -input=false \
-                  -backend-config="resource_group_name=$(TF_STATE_RG)" \
-                  -backend-config="storage_account_name=$(TF_STATE_SA)" \
-                  -backend-config="container_name=$(TF_STATE_CONTAINER)" \
-                  -backend-config="key=$(TF_STATE_KEY)" \
-                  -backend-config="use_azuread_auth=true"
+                  cd "$(tfWorkingDir)"
+                  cat > ci-backend.tf <<'EOF'
+                  terraform {
+                    backend "azurerm" {}
+                  }
+                  EOF
+                  trap 'rm -f ci-backend.tf tfplan' EXIT
+                  terraform init -input=false \
+                    -backend-config="resource_group_name=$(TF_STATE_RG)" \
+                    -backend-config="storage_account_name=$(TF_STATE_SA)" \
+                    -backend-config="container_name=$(TF_STATE_CONTAINER)" \
+                    -backend-config="key=$(TF_STATE_KEY)" \
+                    -backend-config="use_azuread_auth=true"
 
-                EXTRA_VARS=()
-                if [[ -n "${NAME_SUFFIX:-}" ]]; then EXTRA_VARS+=(-var="name_suffix=${NAME_SUFFIX}"); fi
-                if [[ -n "${MONITOR_ALERT_EMAIL:-}" ]]; then EXTRA_VARS+=(-var="monitor_alert_email=${MONITOR_ALERT_EMAIL}"); fi
-                terraform plan -input=false -no-color -out=tfplan \
-                  -var-file="environments/${{ parameters.targetEnvironment }}.tfvars" \
-                  -var="environment=${{ parameters.targetEnvironment }}" \
-                  -var="image_tag=$(imageTag)" \
-                  -var="deploy_k8s_workloads=true" \
-                  "${EXTRA_VARS[@]}"
-                terraform apply -input=false -auto-approve tfplan
+                  EXTRA_VARS=()
+                  if [[ -n "${NAME_SUFFIX:-}" ]]; then EXTRA_VARS+=(-var="name_suffix=${NAME_SUFFIX}"); fi
+                  if [[ -n "${MONITOR_ALERT_EMAIL:-}" ]]; then EXTRA_VARS+=(-var="monitor_alert_email=${MONITOR_ALERT_EMAIL}"); fi
+                  terraform plan -input=false -no-color -out=tfplan \
+                    -var-file="environments/${{ parameters.targetEnvironment }}.tfvars" \
+                    -var="environment=${{ parameters.targetEnvironment }}" \
+                    -var="image_tag=$(imageTag)" \
+                    -var="deploy_k8s_workloads=true" \
+                    "${EXTRA_VARS[@]}"
+                  terraform apply -input=false -auto-approve tfplan
 
-                az aks install-cli
-                az aks get-credentials --resource-group "$(RG_NAME)" --name "$(AKS_NAME)" --overwrite-existing
-                if [[ "${{ lower(parameters.runDbMigrations) }}" == "true" ]]; then
-                  python3 "$(tfWorkingDir)/scripts/init_databases.py" --seed-roles
-                  kubectl rollout restart deployment -n mediconnect
-                fi
-                for deployment in identity-service patient-provider-service appointment-service clinical-service notification-service telehealth-service billing-service frontend-portal; do
-                  kubectl rollout status "deployment/${deployment}" -n mediconnect --timeout=300s
-                done
-                kubectl get pods,svc,ingress -n mediconnect
+                  az aks install-cli
+                  az aks get-credentials --resource-group "$(RG_NAME)" --name "$(AKS_NAME)" --overwrite-existing
+                  if [[ "${{ lower(parameters.runDbMigrations) }}" == "true" ]]; then
+                    python3 "$(tfWorkingDir)/scripts/init_databases.py" --seed-roles
+                    kubectl rollout restart deployment -n mediconnect
+                  fi
+                  for deployment in identity-service patient-provider-service appointment-service clinical-service notification-service telehealth-service billing-service frontend-portal; do
+                    kubectl rollout status "deployment/${deployment}" -n mediconnect --timeout=300s
+                  done
+                  kubectl get pods,svc,ingress -n mediconnect
