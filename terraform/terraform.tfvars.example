@@ -1,0 +1,48 @@
+# =============================================================================
+# MediConnect Azure Terraform Variables Example
+# Copy to terraform.tfvars (gitignored) and customize for your target env.
+# =============================================================================
+
+project_name = "mediconnect"
+environment  = "dev"
+location     = "southindia"
+
+# Leave empty to auto-generate a unique suffix, or pin a 3-8 char alphanumeric string
+# name_suffix = "001"
+
+# Container Registry & Images
+acr_sku   = "Basic"
+image_tag = "1.0.0"
+
+# AKS Cluster
+aks_sku_tier            = "Free"
+aks_node_vm_size        = "Standard_D2s_v3"
+aks_enable_auto_scaling = true
+aks_min_node_count      = 2
+aks_max_node_count      = 4
+
+# Azure Database for MySQL Flexible Server
+enable_private_mysql         = true
+mysql_version                = "8.4"
+mysql_sku_name               = "B_Standard_B2s"
+mysql_storage_gb             = 32
+mysql_backup_retention_days  = 7
+mysql_geo_redundant_backup   = false
+mysql_high_availability_mode = "Disabled"
+
+# Azure Files Storage
+clinical_documents_quota_gb = 50
+frontend_media_quota_gb     = 50
+
+# Two-phase deployment flag:
+# Phase 1: false -> creates Azure infra (VNet, ACR, AKS, MySQL, Storage, Key Vault)
+# Phase 2: true  -> after pushing Docker images to ACR and initializing DBs, deploys AKS workloads
+deploy_k8s_workloads       = false
+install_ingress_controller = true
+enable_tls                 = false
+# ingress_host             = "mediconnect.yourdomain.com"
+
+tags = {
+  Owner      = "PlatformTeam"
+  CostCenter = "Healthcare"
+}
