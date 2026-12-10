@@ -227,21 +227,23 @@ stages:
         )
       )
     jobs:
-      - deployment: ApproveEnvironment
-        displayName: Environment approval gate
-        environment: mediconnect-${{ parameters.targetEnvironment }}
-        pool:
-          vmImage: $(vmImageName)
-        strategy:
-          runOnce:
-            deploy:
-              steps:
-                - bash: echo "Approved to deploy MediConnect to ${{ parameters.targetEnvironment }}"
-                  displayName: Confirm gated deployment
+      - ${{ if ne(parameters.targetEnvironment, 'none') }}:
+        - deployment: ApproveEnvironment
+          displayName: Environment approval gate
+          environment: mediconnect-${{ parameters.targetEnvironment }}
+          pool:
+            vmImage: $(vmImageName)
+          strategy:
+            runOnce:
+              deploy:
+                steps:
+                  - bash: echo "Approved to deploy MediConnect to ${{ parameters.targetEnvironment }}"
+                    displayName: Confirm gated deployment
 
       - job: ApplyCoreInfra
         displayName: Terraform apply (workloads disabled)
-        dependsOn: ApproveEnvironment
+        ${{ if ne(parameters.targetEnvironment, 'none') }}:
+          dependsOn: ApproveEnvironment
         pool:
           vmImage: $(vmImageName)
         steps:
