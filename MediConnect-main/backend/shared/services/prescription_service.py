@@ -441,7 +441,7 @@ class PrescriptionService:
                     )
                 else:
                     raise ValueError(
-                        f"Prescription item #{idx + 1} ('{med_name}') is missing required field 'dosage'. "
+                        f"Prescription item #{idx + 1} ('{med_name}') is missing required field 'dosage' (missing prescribed dosage). "
                         f"Please enter the prescribed dosage (e.g., '1 tablet', '500mg')."
                     )
 

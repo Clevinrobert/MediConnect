@@ -570,6 +570,7 @@ async def test_fastapi_admin_schedules_kpi(auth_tokens):
 
 
 @pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
 async def test_fastapi_admin_schedules_crud(auth_tokens, schedule_test_fixture):
     """Full CRUD lifecycle for working schedules via FastAPI administrative endpoints."""
     transport = ASGITransport(app=app)
@@ -610,6 +611,7 @@ async def test_fastapi_admin_schedules_crud(auth_tokens, schedule_test_fixture):
 
 
 @pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
 async def test_fastapi_admin_holidays_crud(auth_tokens, schedule_test_fixture):
     """CRUD lifecycle for hospital holidays via FastAPI."""
     transport = ASGITransport(app=app)

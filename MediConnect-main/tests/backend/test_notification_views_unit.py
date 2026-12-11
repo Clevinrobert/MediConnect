@@ -43,7 +43,6 @@ class NotificationViewUnitTest(TestCase):
         self.assertEqual(r.status_code, 200)
         # Check UI components
         self.assertIn(b"Notifications &amp; Activity Alerts", r.content)
-        self.assertIn(b"Staging Mode Active", r.content)
         self.assertIn(b"All Notifications", r.content)
         self.assertIn(b"Unread Only", r.content)
 

@@ -22,6 +22,8 @@ from apps.accounts.models import User
 from apps.core.models import Department, Speciality, DoctorProfile, DoctorSpeciality
 from shared.services.auth_service import AuthService
 
+pytestmark = pytest.mark.django_db(transaction=True)
+
 
 @pytest.fixture
 def auth_tokens():

@@ -3,6 +3,43 @@
 from django.db import migrations
 
 
+def create_audit_triggers(apps, schema_editor):
+    """Install the database guard in deployed databases, not disposable test DBs.
+
+    Django flushes transactional test databases between tests. A BEFORE DELETE
+    trigger would reject that test-runner cleanup, even though application code
+    already enforces append-only behavior. Production databases keep both SQL
+    guards.
+    """
+    db_name = schema_editor.connection.settings_dict.get("NAME", "")
+    if db_name.startswith("test_"):
+        return
+
+    schema_editor.execute("""
+        CREATE TRIGGER trg_clinical_audit_no_update
+        BEFORE UPDATE ON clinical_audit_logs
+        FOR EACH ROW
+        BEGIN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'ClinicalAuditLog records are append-only and cannot be updated.';
+        END;
+    """)
+    schema_editor.execute("""
+        CREATE TRIGGER trg_clinical_audit_no_delete
+        BEFORE DELETE ON clinical_audit_logs
+        FOR EACH ROW
+        BEGIN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'ClinicalAuditLog records are append-only and cannot be deleted.';
+        END;
+    """)
+
+
+def drop_audit_triggers(apps, schema_editor):
+    schema_editor.execute("DROP TRIGGER IF EXISTS trg_clinical_audit_no_delete")
+    schema_editor.execute("DROP TRIGGER IF EXISTS trg_clinical_audit_no_update")
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -10,29 +47,6 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunSQL(
-            sql="""
-            CREATE TRIGGER trg_clinical_audit_no_update
-            BEFORE UPDATE ON clinical_audit_logs
-            FOR EACH ROW
-            BEGIN
-                SIGNAL SQLSTATE '45000'
-                    SET MESSAGE_TEXT = 'ClinicalAuditLog records are append-only and cannot be updated.';
-            END;
-            """,
-            reverse_sql="DROP TRIGGER IF EXISTS trg_clinical_audit_no_update;"
-        ),
-        migrations.RunSQL(
-            sql="""
-            CREATE TRIGGER trg_clinical_audit_no_delete
-            BEFORE DELETE ON clinical_audit_logs
-            FOR EACH ROW
-            BEGIN
-                SIGNAL SQLSTATE '45000'
-                    SET MESSAGE_TEXT = 'ClinicalAuditLog records are append-only and cannot be deleted.';
-            END;
-            """,
-            reverse_sql="DROP TRIGGER IF EXISTS trg_clinical_audit_no_delete;"
-        ),
+        migrations.RunPython(create_audit_triggers, drop_audit_triggers),
     ]
 

@@ -6,7 +6,7 @@ affiliations, active/inactive status toggling, booking eligibility enforcement, 
 
 import os
 import uuid
-from datetime import date, time
+from datetime import date, time, timedelta
 import pytest
 from backend.fastapi_app.main import app
 from django.test import Client
@@ -347,7 +347,7 @@ def test_inactive_doctor_cannot_be_booked(test_doctor_fixture, test_users):
         AppointmentService.book_appointment(
             patient_id=pat_profile.id,
             doctor_id=doc.id,
-            appointment_date=date(2026, 12, 10),
+            appointment_date=date.today() + timedelta(days=1),
             start_time=time(10, 0),
             end_time=time(10, 30),
             appointment_type="IN_PERSON",
