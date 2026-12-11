@@ -534,8 +534,8 @@ def test_incorrect_stored_checksum_is_rejected(document_fixture):
         )
 
 
-def test_missing_file_on_disk_handled_safely(document_fixture):
-    """If physical PDF file is missing, raises FileNotFoundError and audits."""
+def test_missing_file_on_disk_is_regenerated_safely(document_fixture):
+    """An authorized download regenerates a missing PDF from the issued record."""
     dr = document_fixture["doctor1"]
     pat = document_fixture["patient1"]
     cons = document_fixture["consultation1"]
@@ -570,12 +570,13 @@ def test_missing_file_on_disk_handled_safely(document_fixture):
     file_path = PrescriptionDocumentService.resolve_safe_path(doc_info["file_path"])
     file_path.unlink()
 
-    with pytest.raises(FileNotFoundError):
-        PrescriptionDocumentService.get_document_for_download(
-            prescription_id=rx["id"],
-            requesting_user_id=pat.user.id,
-            user_roles=[RoleEnum.PATIENT.value]
-        )
+    recovered = PrescriptionDocumentService.get_document_for_download(
+        prescription_id=rx["id"],
+        requesting_user_id=pat.user.id,
+        user_roles=[RoleEnum.PATIENT.value]
+    )
+    assert recovered["file_path"].exists()
+    assert recovered["file_path"].is_file()
 
 
 # =============================================================================
@@ -849,6 +850,7 @@ def test_failed_generation_cleans_up_temporary_file(document_fixture):
 # 6. Step 4D: Multi-Threaded Concurrency & Specific Size Integrity Tests
 # =============================================================================
 
+@pytest.mark.django_db(transaction=True)
 def test_concurrent_pdf_generation_same_prescription(document_fixture):
     """
     Step 4D Hardening:

@@ -107,12 +107,19 @@ class PrescriptionDocumentService:
             raise PermissionDenied("Access Denied: Path traversal detected.")
 
         raw_str = str(relative_path).strip()
+        # Normalize Windows separators too, even when running on POSIX. This
+        # keeps stored paths portable and prevents backslash traversal bypasses.
+        normalized_path = raw_str.replace("\\", "/")
         # Reject absolute paths, root-relative paths, or windows drive anchors
-        if raw_str.startswith(("/", "\\")) or Path(raw_str).is_absolute():
+        if (
+            normalized_path.startswith("/")
+            or Path(normalized_path).is_absolute()
+            or (len(normalized_path) >= 3 and normalized_path[1] == ":" and normalized_path[2] == "/")
+        ):
             raise PermissionDenied("Access Denied: Path traversal detected.")
 
         doc_root = cls.get_document_root()
-        target_path = (doc_root / raw_str).resolve()
+        target_path = (doc_root / normalized_path).resolve()
 
         # Strict containment check
         try:

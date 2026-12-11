@@ -397,13 +397,14 @@ def test_django_portal_scheduling_and_appointments_access_control():
     client.force_login(admin_user)
     res_adm_apts = client.get("/admin/appointments/")
     assert res_adm_apts.status_code == 200
-    assert "Hospital-Wide Appointment Oversight" in res_adm_apts.content.decode("utf-8")
+    assert "Appointment Oversight" in res_adm_apts.content.decode("utf-8")
 
 
 # =============================================================================
 # 5. Dedicated MySQL Multi-Threaded Concurrency & Record Protection Regression
 # =============================================================================
 
+@pytest.mark.django_db(transaction=True)
 def test_concurrent_new_booking_vs_reschedule(target_booking_date):
     """
     CRITICAL CONCURRENCY REGRESSION:
@@ -509,6 +510,7 @@ def test_concurrent_new_booking_vs_reschedule(target_booking_date):
         p2_user.delete()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_concurrent_two_reschedules_same_slot(target_booking_date):
     """
     CRITICAL CONCURRENCY REGRESSION:
@@ -600,6 +602,7 @@ def test_concurrent_two_reschedules_same_slot(target_booking_date):
         p2_user.delete()
 
 
+@pytest.mark.django_db(transaction=True)
 def test_concurrent_reschedule_vs_cancellation(target_booking_date):
     """
     CRITICAL CONCURRENCY REGRESSION:

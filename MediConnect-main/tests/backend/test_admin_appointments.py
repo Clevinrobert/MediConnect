@@ -108,7 +108,8 @@ def test_setup():
         }
     finally:
         if created_apt_ids:
-            ClinicalAuditLog.objects.filter(resource_type="Appointment", resource_id__in=[str(x) for x in created_apt_ids]).delete()
+            # Audit events are append-only (migration 0005 installs a DB trigger).
+            # The test database transaction rolls these rows back after each test.
             Appointment.objects.filter(id__in=created_apt_ids).delete()
         DoctorSchedule.objects.filter(id=sched.id).delete()
         DoctorProfile.objects.filter(id=doc.id).delete()

@@ -198,6 +198,7 @@ async def test_create_admin_user_api(auth_tokens):
 
 
 @pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
 async def test_update_admin_user_api(auth_tokens, isolated_models):
     """Admin updates user details via PUT /api/v1/admin/users/{id}."""
     transport = ASGITransport(app=app)
@@ -222,6 +223,7 @@ async def test_update_admin_user_api(auth_tokens, isolated_models):
 
 
 @pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
 async def test_toggle_admin_user_status_api(auth_tokens, isolated_models):
     """Admin toggles user status via PATCH /api/v1/admin/users/{id}/status."""
     transport = ASGITransport(app=app)
@@ -293,6 +295,7 @@ async def test_admin_doctors_non_admin_forbidden(auth_tokens):
 
 
 @pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
 async def test_create_admin_doctor_api(auth_tokens, isolated_models):
     """Admin creates doctor via POST /api/v1/admin/doctors."""
     transport = ASGITransport(app=app)
@@ -342,6 +345,7 @@ async def test_create_admin_doctor_api(auth_tokens, isolated_models):
 
 
 @pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
 async def test_update_admin_doctor_api(auth_tokens, isolated_models):
     """Admin updates doctor credentials via PUT /api/v1/admin/doctors/{id}."""
     transport = ASGITransport(app=app)
@@ -365,6 +369,7 @@ async def test_update_admin_doctor_api(auth_tokens, isolated_models):
 
 
 @pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
 async def test_toggle_admin_doctor_status_api(auth_tokens, isolated_models):
     """Admin toggles doctor status via PATCH /api/v1/admin/doctors/{id}/status."""
     transport = ASGITransport(app=app)

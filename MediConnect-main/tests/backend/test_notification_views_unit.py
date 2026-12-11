@@ -16,23 +16,20 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 import django
 django.setup()
 
-import unittest
-from django.test import Client
+from django.test import TestCase
 from apps.accounts.models import User
 
-client = Client()
-
-
-class NotificationViewUnitTest(unittest.TestCase):
+class NotificationViewUnitTest(TestCase):
     """Django notification view and UI tests."""
 
     @classmethod
-    def setUpClass(cls):
+    @classmethod
+    def setUpTestData(cls):
         cls.test_user = User.objects.first()
 
     def test_anonymous_access_redirects_to_login(self):
         """Unauthenticated access to /notifications/ redirects to login."""
-        r = client.get("/notifications/")
+        r = self.client.get("/notifications/")
         self.assertEqual(r.status_code, 302)
         self.assertIn("/login/", r.get("Location", ""))
 
@@ -41,8 +38,8 @@ class NotificationViewUnitTest(unittest.TestCase):
         if not self.test_user:
             self.skipTest("No test user found in database.")
 
-        client.force_login(self.test_user)
-        r = client.get("/notifications/")
+        self.client.force_login(self.test_user)
+        r = self.client.get("/notifications/")
         self.assertEqual(r.status_code, 200)
         # Check UI components
         self.assertIn(b"Notifications &amp; Activity Alerts", r.content)
@@ -55,8 +52,8 @@ class NotificationViewUnitTest(unittest.TestCase):
         if not self.test_user:
             self.skipTest("No test user found.")
 
-        client.force_login(self.test_user)
-        r = client.get("/notifications/?filter=unread")
+        self.client.force_login(self.test_user)
+        r = self.client.get("/notifications/?filter=unread")
         self.assertEqual(r.status_code, 200)
 
     def test_context_processor_global_injection(self):
@@ -64,9 +61,9 @@ class NotificationViewUnitTest(unittest.TestCase):
         if not self.test_user:
             self.skipTest("No test user found.")
 
-        client.force_login(self.test_user)
+        self.client.force_login(self.test_user)
         # Any dashboard should receive unread_notifications_count in context
-        r = client.get("/patient/dashboard/")
+        r = self.client.get("/patient/dashboard/")
         if r.status_code == 200:
             self.assertIn("unread_notifications_count", r.context)
 

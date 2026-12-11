@@ -58,15 +58,8 @@ def clinical_fixture():
         "appointment": apt
     }
 
-    # Teardown: Clean up in leaf-to-root order to respect models.PROTECT
-    consultation = Consultation.objects.filter(appointment_id=apt.id).first()
-    if consultation:
-        for rx in Prescription.objects.filter(consultation=consultation):
-            PrescriptionItem.objects.filter(prescription=rx).delete()
-            rx.delete()
-        ConsultationAmendment.objects.filter(consultation=consultation).delete()
-        consultation.delete()
-    Appointment.objects.filter(id=apt.id).delete()
+    # pytest-django rolls this test's transaction back. Explicit deletion here
+    # conflicts with protected clinical records and append-only audit events.
 
 
 def test_consultation_creation_and_idempotency(clinical_fixture):

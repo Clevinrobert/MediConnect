@@ -19,7 +19,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 import django
 django.setup()
 
-import unittest
+from django.test import TestCase
 from fastapi.testclient import TestClient
 from main import app
 from shared.services.auth_service import AuthService
@@ -28,11 +28,11 @@ from apps.accounts.models import User
 client = TestClient(app)
 
 
-class NotificationApiUnitTest(unittest.TestCase):
+class NotificationApiUnitTest(TestCase):
     """FastAPI notification endpoint tests."""
 
     @classmethod
-    def setUpClass(cls):
+    def setUpTestData(cls):
         # Pick an existing user to generate a valid test token
         cls.test_user = User.objects.first()
         if cls.test_user:
