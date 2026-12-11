@@ -12,9 +12,10 @@ def test_doctor_creates_working_shift(client, seed_data):
     """Verifies doctor can create a weekly working shift."""
     token = seed_data["tokens"]["doctor"]
 
-    # Doctor adds Friday shift (weekday 4): 08:00 - 12:00, 30m slots
+    # Use the day after the seeded shift so the new shift never overlaps it.
+    weekday = (seed_data["tomorrow"].weekday() + 1) % 7
     payload = {
-        "weekday": 4,
+        "weekday": weekday,
         "start_time": "08:00",
         "end_time": "12:00",
         "slot_duration_minutes": 30
@@ -22,7 +23,7 @@ def test_doctor_creates_working_shift(client, seed_data):
     res = client.post("/api/v1/doctors/me/schedules", json=payload, headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 201
     data = res.json()
-    assert data["weekday"] == 4
+    assert data["weekday"] == weekday
     assert data["start_time"] == "08:00"
     assert data["end_time"] == "12:00"
 
