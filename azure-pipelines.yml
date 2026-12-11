@@ -71,11 +71,12 @@ stages:
           - bash: |
               set -euo pipefail
               TF_VERSION="$(terraformVersion)"
-              curl -fsSLo terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+              TERRAFORM_ZIP="terraform_${TF_VERSION}_linux_amd64.zip"
+              curl -fsSLo "$TERRAFORM_ZIP" "https://releases.hashicorp.com/terraform/${TF_VERSION}/${TERRAFORM_ZIP}"
               curl -fsSLo terraform_SHA256SUMS "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_SHA256SUMS"
-              grep "terraform_${TF_VERSION}_linux_amd64.zip" terraform_SHA256SUMS | sha256sum -c -
+              grep "${TERRAFORM_ZIP}" terraform_SHA256SUMS | sha256sum -c -
               mkdir -p "$HOME/.local/bin"
-              unzip -oq terraform.zip -d "$HOME/.local/bin"
+              unzip -oq "$TERRAFORM_ZIP" -d "$HOME/.local/bin"
               export PATH="$HOME/.local/bin:$PATH"
               terraform --version
               terraform -chdir="$(tfWorkingDir)" fmt -check -recursive
@@ -141,11 +142,32 @@ stages:
               versionSpec: $(pythonVersion)
           - bash: |
               set -euo pipefail
+              MYSQL_PASSWORD='ci-test-root-password'
+              docker run --detach --name mediconnect-ci-mysql \
+                --publish 3306:3306 \
+                --env MYSQL_ROOT_PASSWORD="$MYSQL_PASSWORD" \
+                --env MYSQL_DATABASE=test_mediconnect \
+                mysql:8.4
+              trap 'docker rm -f mediconnect-ci-mysql >/dev/null 2>&1 || true' EXIT
+              for attempt in $(seq 1 60); do
+                if docker exec mediconnect-ci-mysql mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_PASSWORD" --silent >/dev/null 2>&1; then
+                  break
+                fi
+                sleep 2
+              done
+              docker exec mediconnect-ci-mysql mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_PASSWORD" --silent
               python -m pip install --upgrade pip
               pip install -r "$(Build.SourcesDirectory)/MediConnect-main/backend/requirements.txt"
+              pip install pytest-django
               export PYTHONPATH="$(Build.SourcesDirectory)/MediConnect-main/backend:$(Build.SourcesDirectory)/MediConnect-main/backend/django_app"
               export DJANGO_DEBUG=True
-              export USE_SQLITE_FALLBACK=True
+              export DJANGO_SETTINGS_MODULE=config.settings
+              export USE_SQLITE_FALLBACK=False
+              export DB_HOST=127.0.0.1
+              export DB_PORT=3306
+              export DB_NAME=test_mediconnect
+              export DB_USER=root
+              export DB_PASSWORD="$MYSQL_PASSWORD"
               python "$(Build.SourcesDirectory)/MediConnect-main/backend/django_app/manage.py" check
               python "$(Build.SourcesDirectory)/MediConnect-main/backend/django_app/manage.py" makemigrations --check --dry-run
               python -m pytest "$(Build.SourcesDirectory)/MediConnect-main/tests/backend" -v --junitxml="$(Build.ArtifactStagingDirectory)/portal-junit.xml"

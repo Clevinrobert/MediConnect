@@ -1,0 +1,16 @@
+# =============================================================================
+# Remote State Backend Configuration (Azure Blob Storage)
+# Copy this file to backend.tf and populate with your pre-created state storage.
+# Do NOT commit backend.tf with environment-specific secrets if using SAS/keys;
+# prefer Azure AD auth (use_azuread_auth = true) with `az login`.
+# =============================================================================
+
+# terraform {
+#   backend "azurerm" {
+#     resource_group_name  = "mediconnect-tfstate-rg"
+#     storage_account_name = "mediconnecttfstateXXXX"
+#     container_name       = "tfstate"
+#     key                  = "mediconnect-prod.terraform.tfstate"
+#     use_azuread_auth     = true
+#   }
+# }

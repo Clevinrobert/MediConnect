@@ -8,7 +8,7 @@ path traversal defense, and authorized streaming.
 import os
 import uuid
 import hashlib
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from datetime import datetime, timezone
 from typing import Optional, Dict, Any, List
 
@@ -110,11 +110,18 @@ class PrescriptionDocumentService:
             raise PermissionError("Access Denied: Path traversal detected.")
 
         raw_str = str(relative_path).strip()
-        if raw_str.startswith(("/", "\\")) or Path(raw_str).is_absolute():
+        windows_path = PureWindowsPath(raw_str)
+        if (
+            raw_str.startswith(("/", "\\"))
+            or Path(raw_str).is_absolute()
+            or windows_path.is_absolute()
+            or windows_path.drive
+        ):
             raise PermissionError("Access Denied: Path traversal detected.")
 
         doc_root = cls.get_document_root()
-        target_path = (doc_root / raw_str).resolve()
+        normalized_path = raw_str.replace("\\", "/")
+        target_path = (doc_root / normalized_path).resolve()
 
         # Strict containment check
         try:
