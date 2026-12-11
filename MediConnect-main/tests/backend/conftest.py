@@ -18,3 +18,23 @@ def seed_backend_test_database(django_db_setup, django_db_blocker):
         call_command("seed_roles", verbosity=0)
         call_command("seed_phase2_data", verbosity=0)
         call_command("seed_phase3_data", verbosity=0)
+
+
+@pytest.fixture(autouse=True)
+def reseed_after_transactional_flush(request, django_db_blocker):
+    """Restore demo rows when a prior transactional test flushed the DB."""
+    marker = request.node.get_closest_marker("django_db")
+    transactional = bool(marker and marker.kwargs.get("transaction", False))
+    request.getfixturevalue("transactional_db" if transactional else "db")
+
+    from django.core.management import call_command
+    from apps.accounts.models import Role
+
+    with django_db_blocker.unblock():
+        # Transaction-mode DB flushes remove the session seed. For ordinary
+        # tests, any repair seed is part of that test transaction and rolls back.
+        if Role.objects.filter(role_name="ADMIN").exists():
+            return
+        call_command("seed_roles", verbosity=0)
+        call_command("seed_phase2_data", verbosity=0)
+        call_command("seed_phase3_data", verbosity=0)
