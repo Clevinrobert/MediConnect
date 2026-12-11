@@ -317,6 +317,7 @@ def test_historical_appointments_remain_accessible_after_department_deactivation
 
 
 @pytest.mark.asyncio
+@pytest.mark.django_db(transaction=True)
 async def test_direct_fastapi_booking_rejected_for_inactive_department(test_data):
     """Scenario 11: Direct POST /api/v1/appointments is rejected when doctor's department is inactive."""
     transport = ASGITransport(app=app)
