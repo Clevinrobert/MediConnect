@@ -40,8 +40,6 @@ def pytest_configure(config):
     django.setup()
 
     from django.conf import settings
-    from django.db import connection
-
     configured_db_name = settings.DATABASES["default"]["NAME"]
 
     # 1. Reject live development database
@@ -57,18 +55,34 @@ def pytest_configure(config):
             "====================================================================================\n"
         )
 
-    # 2. Verify connection and effective database name from the database engine
-    try:
-        connection.ensure_connection()
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT DATABASE(), CURRENT_USER();")
-            active_db, current_user = cursor.fetchone()
+    if not os.getenv("USE_SQLITE_FALLBACK", "False").lower() in ("true", "1", "yes"):
+        return
 
-        if active_db == "mediconnect":
+    raise pytest.UsageError(
+        "The portal test suite requires its dedicated MySQL test database. "
+        "Do not run it against the SQLite development fallback."
+    )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def verify_dedicated_test_database(django_db_blocker):
+    """Verify the live connection after pytest-django has initialized its blocker."""
+    from django.conf import settings
+    from django.db import connection
+
+    configured_db_name = settings.DATABASES["default"]["NAME"]
+    try:
+        with django_db_blocker.unblock():
+            connection.ensure_connection()
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT DATABASE(), CURRENT_USER();")
+                active_db, current_user = cursor.fetchone()
+
+        if active_db == "mediconnect" or not str(active_db).startswith("test_"):
             raise pytest.UsageError(
                 "\n"
                 "====================================================================================\n"
-                "CRITICAL SAFETY VIOLATION: MySQL server reports active database is 'mediconnect'!\n"
+                "CRITICAL SAFETY VIOLATION: MySQL connection is not using a test database!\n"
                 "Halting test suite immediately.\n"
                 "====================================================================================\n"
             )
