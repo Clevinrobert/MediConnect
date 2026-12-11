@@ -1,6 +1,6 @@
 # Azure DevOps pipeline setup
 
-The root [azure-pipelines.yml](azure-pipelines.yml) runs CI on `feature/*`, `codex/*`, `develop`, `main`, `releases/*`, and pull requests targeting `feature/*`, `codex/*`, `develop`, or `main`. CI validates Terraform, runs the Python service and Django portal checks, and builds all eight Docker images without pushing them.
+The root [azure-pipelines.yml](azure-pipelines.yml) runs a single CI job on `feature/*`, `codex/*`, `develop`, `main`, `releases/*`, and pull requests. It validates Terraform, tests all services and the Django portal, and builds all eight Docker images.
 
 Azure deployment is opt-in when queueing a run. Set `targetEnvironment` to `dev`, `staging`, or `prod`; the default `none` runs CI only. Deployments are constrained to these branches:
 
@@ -12,7 +12,7 @@ Azure deployment is opt-in when queueing a run. Set `targetEnvironment` to `dev`
 
 Feature branches run CI only. Deployment stages are limited to the environment and branch mapping above.
 
-The deployment flow applies core infrastructure with Kubernetes workloads disabled, builds and pushes the eight images under the immutable Azure DevOps build ID tag, then enables workloads through Terraform and checks each AKS rollout. Database provisioning and migrations run by default; the `runDbMigrations` parameter can disable that step.
+A selected deployment uses one approval-gated Azure job: apply infrastructure, build and push images with the immutable Azure DevOps build ID, apply Kubernetes workloads, then run database setup and verify each AKS rollout. The `runDbMigrations` parameter can disable database setup.
 
 ## One-time Azure setup
 
