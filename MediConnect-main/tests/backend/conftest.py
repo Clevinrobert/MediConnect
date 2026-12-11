@@ -28,12 +28,18 @@ def reseed_after_transactional_flush(request, django_db_blocker):
     request.getfixturevalue("transactional_db" if transactional else "db")
 
     from django.core.management import call_command
-    from apps.accounts.models import Role
+    from apps.accounts.models import User
 
     with django_db_blocker.unblock():
-        # Transaction-mode DB flushes remove the session seed. For ordinary
-        # tests, any repair seed is part of that test transaction and rolls back.
-        if Role.objects.filter(role_name="ADMIN").exists():
+        # A test flush can leave role rows behind while deleting demo users.
+        # Check the users the API/profile/scheduling suites actually need.
+        expected_users = {"admin", "dr_smith", "patient_john", "receptionist_mary"}
+        seeded_users = set(
+            User.objects.filter(username__in=expected_users).values_list("username", flat=True)
+        )
+        # For ordinary tests, any repair seed is part of that test transaction
+        # and rolls back; for transaction tests it persists after a flush.
+        if seeded_users == expected_users:
             return
         call_command("seed_roles", verbosity=0)
         call_command("seed_phase2_data", verbosity=0)

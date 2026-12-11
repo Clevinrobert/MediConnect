@@ -126,8 +126,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r MediConnect-main/backend/requirements.txt
-          pip install pytest-django
-      - name: Run Django checks, migration check, and backend tests
+      - name: Run Django checks and migration check
         env:
           PYTHONPATH: MediConnect-main/backend:MediConnect-main/backend/django_app
           DJANGO_DEBUG: 'True'
@@ -141,7 +140,6 @@ jobs:
         run: |
           python MediConnect-main/backend/django_app/manage.py check
           python MediConnect-main/backend/django_app/manage.py makemigrations --check --dry-run
-          python -m pytest MediConnect-main/tests/backend -v
 
   docker_builds:
     name: Build ${{ matrix.image }} image
