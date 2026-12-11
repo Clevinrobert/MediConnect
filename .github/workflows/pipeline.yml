@@ -1,0 +1,413 @@
+name: MediConnect CI/CD
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+      - 'codex/**'
+      - 'releases/**'
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: Azure environment to deploy (CI only runs when set to none)
+        required: true
+        type: choice
+        default: none
+        options:
+          - none
+          - dev
+          - staging
+          - prod
+      run_db_migrations:
+        description: Run database bootstrap after deployment
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mediconnect-${{ github.workflow }}-${{ github.ref }}-${{ inputs.target_environment || 'ci' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+env:
+  PYTHON_VERSION: '3.11'
+  TERRAFORM_VERSION: '1.13.5'
+
+jobs:
+  terraform_validate:
+    name: Terraform format and validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+      - name: Check formatting and validate
+        working-directory: terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+
+  service_tests:
+    name: Test ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: identity-service
+            path: services/identity-service
+          - service: patient-provider-service
+            path: services/patient-provider-service
+          - service: appointment-service
+            path: services/appointment-service
+          - service: clinical-service
+            path: services/clinical-service
+          - service: notification-service
+            path: services/notification-service
+          - service: telehealth-service
+            path: services/telehealth-service
+          - service: billing-service
+            path: services/billing-service
+    env:
+      ENVIRONMENT: testing
+      USE_SQLITE_FALLBACK: 'True'
+      DEBUG: 'True'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: ${{ matrix.path }}/requirements.txt
+      - name: Install dependencies and run tests
+        working-directory: ${{ matrix.path }}
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          if ! python -c 'import pytest' 2>/dev/null; then
+            pip install pytest pytest-asyncio httpx
+          fi
+          pytest -v
+
+  portal_tests:
+    name: Django portal checks and tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test-root-password
+          MYSQL_DATABASE: test_mediconnect
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-test-root-password --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: MediConnect-main/backend/requirements.txt
+      - name: Install portal dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r MediConnect-main/backend/requirements.txt
+          pip install pytest-django
+      - name: Run Django checks, migration check, and backend tests
+        env:
+          PYTHONPATH: MediConnect-main/backend:MediConnect-main/backend/django_app
+          DJANGO_DEBUG: 'True'
+          DJANGO_SETTINGS_MODULE: config.settings
+          USE_SQLITE_FALLBACK: 'False'
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_NAME: test_mediconnect
+          DB_USER: root
+          DB_PASSWORD: ci-test-root-password
+        run: |
+          python MediConnect-main/backend/django_app/manage.py check
+          python MediConnect-main/backend/django_app/manage.py makemigrations --check --dry-run
+          python -m pytest MediConnect-main/tests/backend -v
+
+  docker_builds:
+    name: Build ${{ matrix.image }} image
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: identity-service
+            context: services/identity-service
+            dockerfile: services/identity-service/Dockerfile
+          - image: patient-provider-service
+            context: services/patient-provider-service
+            dockerfile: services/patient-provider-service/Dockerfile
+          - image: appointment-service
+            context: services/appointment-service
+            dockerfile: services/appointment-service/Dockerfile
+          - image: clinical-service
+            context: services/clinical-service
+            dockerfile: services/clinical-service/Dockerfile
+          - image: notification-service
+            context: services/notification-service
+            dockerfile: services/notification-service/Dockerfile
+          - image: telehealth-service
+            context: services/telehealth-service
+            dockerfile: services/telehealth-service/Dockerfile
+          - image: billing-service
+            context: services/billing-service
+            dockerfile: services/billing-service/Dockerfile
+          - image: frontend-portal
+            context: MediConnect-main
+            dockerfile: MediConnect-main/Dockerfile.frontend
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: >-
+          docker build --platform linux/amd64
+          --file "${{ matrix.dockerfile }}"
+          --tag "mediconnect-ci:${{ github.run_number }}-${{ matrix.image }}"
+          "${{ matrix.context }}"
+
+  deploy_infrastructure:
+    name: Deploy ${{ inputs.target_environment }} infrastructure
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.target_environment != 'none' &&
+      ((inputs.target_environment == 'dev' && github.ref == 'refs/heads/develop') ||
+       (inputs.target_environment == 'staging' && startsWith(github.ref, 'refs/heads/releases/')) ||
+       (inputs.target_environment == 'prod' && github.ref == 'refs/heads/main'))
+    needs:
+      - terraform_validate
+      - service_tests
+      - portal_tests
+      - docker_builds
+    runs-on: ubuntu-latest
+    environment: mediconnect-${{ inputs.target_environment }}
+    outputs:
+      acr_name: ${{ steps.infrastructure.outputs.acr_name }}
+      acr_login_server: ${{ steps.infrastructure.outputs.acr_login_server }}
+      resource_group_name: ${{ steps.infrastructure.outputs.resource_group_name }}
+      aks_cluster_name: ${{ steps.infrastructure.outputs.aks_cluster_name }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: 'true'
+      ARM_USE_AZUREAD: 'true'
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Apply core infrastructure
+        id: infrastructure
+        working-directory: terraform
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.target_environment }}
+          TF_STATE_RG: ${{ vars.TF_STATE_RG }}
+          TF_STATE_SA: ${{ vars.TF_STATE_SA }}
+          TF_STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+          TF_STATE_KEY: ${{ vars.TF_STATE_KEY }}
+          NAME_SUFFIX: ${{ vars.NAME_SUFFIX }}
+          MONITOR_ALERT_EMAIL: ${{ vars.MONITOR_ALERT_EMAIL }}
+        run: |
+          set -euo pipefail
+          : "${TF_STATE_RG:?Set TF_STATE_RG in the GitHub environment}"
+          : "${TF_STATE_SA:?Set TF_STATE_SA in the GitHub environment}"
+          : "${TF_STATE_CONTAINER:?Set TF_STATE_CONTAINER in the GitHub environment}"
+          : "${TF_STATE_KEY:?Set TF_STATE_KEY in the GitHub environment}"
+          cat > ci-backend.tf <<'EOF'
+          terraform {
+            backend "azurerm" {}
+          }
+          EOF
+          trap 'rm -f ci-backend.tf tfplan' EXIT
+          terraform init -input=false \
+            -backend-config="resource_group_name=${TF_STATE_RG}" \
+            -backend-config="storage_account_name=${TF_STATE_SA}" \
+            -backend-config="container_name=${TF_STATE_CONTAINER}" \
+            -backend-config="key=${TF_STATE_KEY}" \
+            -backend-config="use_azuread_auth=true"
+          extra_vars=()
+          if [[ -n "${NAME_SUFFIX:-}" ]]; then extra_vars+=("-var=name_suffix=${NAME_SUFFIX}"); fi
+          if [[ -n "${MONITOR_ALERT_EMAIL:-}" ]]; then extra_vars+=("-var=monitor_alert_email=${MONITOR_ALERT_EMAIL}"); fi
+          deploy_workloads=false
+          if terraform state list | grep -q '^module\.k8s_app\[0\]\.'; then
+            deploy_workloads=true
+            current_image_tag="$(terraform output -raw image_tag)"
+            extra_vars+=("-var=image_tag=${current_image_tag}")
+          fi
+          terraform plan -input=false -out=tfplan \
+            -var-file="environments/${TARGET_ENVIRONMENT}.tfvars" \
+            -var="environment=${TARGET_ENVIRONMENT}" \
+            -var="deploy_k8s_workloads=${deploy_workloads}" \
+            "${extra_vars[@]}"
+          terraform apply -input=false -auto-approve tfplan
+          echo "acr_name=$(terraform output -raw acr_name)" >> "$GITHUB_OUTPUT"
+          echo "acr_login_server=$(terraform output -raw acr_login_server)" >> "$GITHUB_OUTPUT"
+          echo "resource_group_name=$(terraform output -raw resource_group_name)" >> "$GITHUB_OUTPUT"
+          echo "aks_cluster_name=$(terraform output -raw aks_cluster_name)" >> "$GITHUB_OUTPUT"
+
+  build_and_push_images:
+    name: Push ${{ matrix.image }} to ACR
+    needs: deploy_infrastructure
+    runs-on: ubuntu-latest
+    environment: mediconnect-${{ inputs.target_environment }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: identity-service
+            context: services/identity-service
+            dockerfile: services/identity-service/Dockerfile
+          - image: patient-provider-service
+            context: services/patient-provider-service
+            dockerfile: services/patient-provider-service/Dockerfile
+          - image: appointment-service
+            context: services/appointment-service
+            dockerfile: services/appointment-service/Dockerfile
+          - image: clinical-service
+            context: services/clinical-service
+            dockerfile: services/clinical-service/Dockerfile
+          - image: notification-service
+            context: services/notification-service
+            dockerfile: services/notification-service/Dockerfile
+          - image: telehealth-service
+            context: services/telehealth-service
+            dockerfile: services/telehealth-service/Dockerfile
+          - image: billing-service
+            context: services/billing-service
+            dockerfile: services/billing-service/Dockerfile
+          - image: frontend-portal
+            context: MediConnect-main
+            dockerfile: MediConnect-main/Dockerfile.frontend
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: 'true'
+      ARM_USE_AZUREAD: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Login to ACR
+        run: az acr login --name "${{ needs.deploy_infrastructure.outputs.acr_name }}"
+      - name: Build and push image
+        env:
+          IMAGE_URI: ${{ needs.deploy_infrastructure.outputs.acr_login_server }}/${{ matrix.image }}:${{ github.run_number }}
+        run: |
+          docker build --platform linux/amd64 \
+            --file "${{ matrix.dockerfile }}" \
+            --tag "$IMAGE_URI" \
+            "${{ matrix.context }}"
+          docker push "$IMAGE_URI"
+
+  deploy_workloads:
+    name: Deploy workloads to AKS
+    needs:
+      - deploy_infrastructure
+      - build_and_push_images
+    runs-on: ubuntu-latest
+    environment: mediconnect-${{ inputs.target_environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ARM_USE_OIDC: 'true'
+      ARM_USE_AZUREAD: 'true'
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Apply workload infrastructure and verify AKS rollout
+        working-directory: terraform
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.target_environment }}
+          TF_STATE_RG: ${{ vars.TF_STATE_RG }}
+          TF_STATE_SA: ${{ vars.TF_STATE_SA }}
+          TF_STATE_CONTAINER: ${{ vars.TF_STATE_CONTAINER }}
+          TF_STATE_KEY: ${{ vars.TF_STATE_KEY }}
+          NAME_SUFFIX: ${{ vars.NAME_SUFFIX }}
+          MONITOR_ALERT_EMAIL: ${{ vars.MONITOR_ALERT_EMAIL }}
+          RUN_DB_MIGRATIONS: ${{ inputs.run_db_migrations }}
+          ACR_NAME: ${{ needs.deploy_infrastructure.outputs.acr_name }}
+          RESOURCE_GROUP_NAME: ${{ needs.deploy_infrastructure.outputs.resource_group_name }}
+          AKS_CLUSTER_NAME: ${{ needs.deploy_infrastructure.outputs.aks_cluster_name }}
+        run: |
+          set -euo pipefail
+          cat > ci-backend.tf <<'EOF'
+          terraform {
+            backend "azurerm" {}
+          }
+          EOF
+          trap 'rm -f ci-backend.tf tfplan' EXIT
+          terraform init -input=false \
+            -backend-config="resource_group_name=${TF_STATE_RG}" \
+            -backend-config="storage_account_name=${TF_STATE_SA}" \
+            -backend-config="container_name=${TF_STATE_CONTAINER}" \
+            -backend-config="key=${TF_STATE_KEY}" \
+            -backend-config="use_azuread_auth=true"
+          extra_vars=()
+          if [[ -n "${NAME_SUFFIX:-}" ]]; then extra_vars+=("-var=name_suffix=${NAME_SUFFIX}"); fi
+          if [[ -n "${MONITOR_ALERT_EMAIL:-}" ]]; then extra_vars+=("-var=monitor_alert_email=${MONITOR_ALERT_EMAIL}"); fi
+          terraform plan -input=false -out=tfplan \
+            -var-file="environments/${TARGET_ENVIRONMENT}.tfvars" \
+            -var="environment=${TARGET_ENVIRONMENT}" \
+            -var="image_tag=${GITHUB_RUN_NUMBER}" \
+            -var='deploy_k8s_workloads=true' \
+            "${extra_vars[@]}"
+          terraform apply -input=false -auto-approve tfplan
+          az aks install-cli
+          az aks get-credentials --resource-group "$RESOURCE_GROUP_NAME" \
+            --name "$AKS_CLUSTER_NAME" --overwrite-existing
+          if [[ "${RUN_DB_MIGRATIONS,,}" == "true" ]]; then
+            python3 scripts/init_databases.py --seed-roles
+            kubectl rollout restart deployment -n mediconnect
+          fi
+          for deployment in identity-service patient-provider-service appointment-service clinical-service notification-service telehealth-service billing-service frontend-portal; do
+            kubectl rollout status "deployment/${deployment}" -n mediconnect --timeout=300s
+          done
+          kubectl get pods,svc,ingress -n mediconnect
